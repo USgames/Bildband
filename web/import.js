@@ -1,0 +1,377 @@
+// Ansicht „Import“ (M5): Bilder in den Eingang holen, auswählen und ins Album übernehmen.
+import { zustand, postJson, meldung } from './aktionen.js';
+import { alleTags } from './tags.js';
+
+const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
+const zahl = (n) => n.toLocaleString('de-DE');
+const dateien = (n) => `${zahl(n)} ${n === 1 ? 'Datei' : 'Dateien'}`;
+
+function el(tag, attrs = {}, ...kinder) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kinder) if (k != null) e.append(k);
+  return e;
+}
+
+async function holeJson(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).fehler || r.statusText);
+  return r.json();
+}
+
+const heute = (minusTage = 0) => { const d = new Date(Date.now() - minusTage * 864e5); return d.toISOString().slice(0, 10); };
+
+// ---------- Hochladen (Browser: Datei-Auswahl bzw. Ziehen & Ablegen) ----------
+let hochladenLaeuft = false;
+async function hochladen(liste, fortschritt) {
+  const files = [...liste];
+  if (!files.length || hochladenLaeuft) return;
+  hochladenLaeuft = true;
+  let neu = 0, doppelt = 0; const fehler = [];
+  try {
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
+      fortschritt(`Wird übertragen … ${zahl(i + 1)} / ${zahl(files.length)}`);
+      try {
+        const r = await fetch(`/api/eingang/hochladen?name=${encodeURIComponent(f.name)}&mtime=${f.lastModified || ''}`,
+          { method: 'POST', body: f, headers: { 'Content-Type': 'application/octet-stream' } });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(j.fehler || r.statusText);
+        if (j.stand === 'neu') neu++; else if (j.stand === 'doppelt') doppelt++;
+      } catch (e) { fehler.push(`${f.name}: ${e.message}`); }
+    }
+  } finally { hochladenLaeuft = false; fortschritt(''); }
+  meldung(`${dateien(neu)} im Eingang` + (doppelt ? `, ${zahl(doppelt)} waren schon da` : '') + '.');
+  if (fehler.length) alert(`${fehler.length} Datei(en) konnten nicht übertragen werden:\n\n` + fehler.slice(0, 10).join('\n'));
+}
+
+// ---------- Großansicht eines Eingangs-Bildes ----------
+function grossAnsehen(d) {
+  const medium = d.t === 'video'
+    ? el('video', { src: `/eingang/original/${d.id}`, controls: true, autoplay: true, playsinline: true })
+    : el('img', { src: `/eingang/anzeige/${d.id}`, alt: d.n });
+  const dlg = el('dialog', { class: 'import-gross', onclick: (e) => { if (e.target === dlg || e.target === medium) dlg.close(); } },
+    medium, el('div', { class: 'import-gross-text', text: `${d.n} · ${d.d ? d.d.slice(0, 16) : 'ohne Datum'}` }),
+    el('button', { class: 'vb-knopf import-gross-zu', type: 'button', 'aria-label': 'Schließen', text: '✕', onclick: () => dlg.close() }));
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg); dlg.showModal();
+}
+
+// ---------- Import-Dialog: wohin, mit welchen Tags ----------
+async function importDialog(anzahl, info, ordnerWaehlen, vorschlag = '') {
+  const tags = await alleTags();
+  return new Promise((fertig) => {
+    const wahl = { art: 'import', ordner: '', basis_bild: info.basis_bild, basis_video: info.basis_video };
+    const gewaehlteTags = new Set();
+    const radio = (wert, text, ...mehr) => el('label', { class: 'import-option' },
+      el('input', { type: 'radio', name: 'import-art', value: wert, checked: wert === 'import', onchange: () => { wahl.art = wert; pruefen(); } }),
+      el('span', {}, el('strong', { text }), ...mehr));
+    const ordnerText = (o) => el('code', { text: o || 'Album' });
+
+    const basisBild = el('span', {}, ordnerText(wahl.basis_bild));
+    const basisVideo = el('span', {}, ordnerText(wahl.basis_video));
+    const zielOrdner = el('span', { class: 'gedimmt', text: 'noch keiner gewählt' });
+    const aendern = (feld, anzeige) => el('button', { class: 'link-knopf', type: 'button', text: 'ändern …', onclick: async () => {
+      const o = await ordnerWaehlen('Grundordner wählen', (p) => p !== '', { start: wahl[feld] });
+      if (o != null) { wahl[feld] = o; anzeige.replaceChildren(ordnerText(o)); }
+    } });
+    const ordnerSetzen = (o) => {
+      wahl.ordner = o; zielOrdner.className = ''; zielOrdner.replaceChildren(ordnerText(o));
+      dlg.querySelector('input[value=ordner]').checked = true; wahl.art = 'ordner'; pruefen();
+    };
+
+    // Mehrere Tags: bestehende antippen, neue eintippen (Enter, „＋“ oder Komma trennt) – jeder wird ein eigenes Etikett
+    const chipsBox = el('div', { class: 'tag-chips' });
+    const neueTags = new Set();
+    const chipUmschalten = (c, an) => { c.classList.toggle('gewaehlt', an); c.setAttribute('aria-pressed', an); };
+    const neuerTag = el('input', { type: 'text', placeholder: 'neue Tags, z. B. Weihnachten, Familie', 'aria-label': 'Neue Tags', class: 'import-tag-neu', enterkeyhint: 'done',
+      onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); tagsUebernehmen(); } },
+      oninput: () => { if (neuerTag.value.includes(',')) tagsUebernehmen(); } });
+    const tagsUebernehmen = () => {
+      for (const roh of neuerTag.value.split(',')) {
+        const name = roh.trim().replace(/\s+/g, ' ');
+        if (!name) continue;
+        const alt = tags.find((t) => t.name.toLowerCase() === name.toLowerCase());
+        if (alt) {   // gibt es schon: einfach auswählen
+          gewaehlteTags.add(alt.id); chipUmschalten(chipsBox.querySelector(`[data-tag="${alt.id}"]`), true); continue;
+        }
+        if ([...neueTags].some((n) => n.toLowerCase() === name.toLowerCase())) continue;
+        neueTags.add(name);
+        const c = el('button', { type: 'button', class: 'tag-chip gewaehlt neu', 'aria-pressed': 'true', title: 'neuer Tag – antippen entfernt ihn', onclick: () => { neueTags.delete(name); c.remove(); } },
+          name, el('span', { class: 'tag-zahl', 'aria-hidden': 'true', text: '✕' }));
+        chipsBox.append(c);
+      }
+      neuerTag.value = '';
+    };
+    const los = el('button', { class: 'knopf haupt', type: 'button', text: `${dateien(anzahl)} importieren`, onclick: () => {
+      tagsUebernehmen();   // noch nicht übernommener Text im Feld zählt mit
+      ergebnis = { ...wahl, tag_ids: [...gewaehlteTags], neue_tags: [...neueTags] }; dlg.close();
+    } });
+    const pruefen = () => { los.disabled = wahl.art === 'ordner' && !wahl.ordner; };
+    let ergebnis = null;
+
+    const dlg = el('dialog', { class: 'dialog' },
+      el('h2', { text: `${dateien(anzahl)} ins Album übernehmen` }),
+      radio('import', `In den Ordner „${info.import_ordner}“`,
+        el('small', { text: 'Standard. Dort sortierst du später in Ruhe: auswählen, „Verschieben …“ oder löschen.' })),
+      radio('datum', 'Nach Datum vorsortieren',
+        el('small', {}, 'Bilder nach ', basisBild, ' \\ Jahr \\ Jahr-Monat ', aendern('basis_bild', basisBild)),
+        el('small', {}, 'Videos nach ', basisVideo, ' \\ Jahr \\ Jahr-Monat ', aendern('basis_video', basisVideo))),
+      radio('ordner', 'In diesen Ordner',
+        el('small', {}, zielOrdner, ' ',
+          el('button', { class: 'link-knopf', type: 'button', text: 'wählen oder neu anlegen …', onclick: async () => {
+            const o = await ordnerWaehlen('Zielordner wählen', (p) => p !== '', { start: wahl.ordner || undefined }); if (o != null) ordnerSetzen(o);
+          } }))),
+      el('h3', { class: 'import-unter', text: 'Tags vergeben (optional, beliebig viele)' }),
+      chipsBox,
+      el('div', { class: 'import-tag-zeile' }, neuerTag,
+        el('button', { class: 'knopf klein', type: 'button', text: '＋', 'aria-label': 'Tag hinzufügen', onclick: tagsUebernehmen })),
+      el('p', { class: 'hinweis klein', text: 'Kopiert wird geprüft (Prüfsumme). Was schon im Album liegt, wird nicht noch einmal kopiert. Die Dateien bekommen Namen nach Aufnahmezeit, z. B. 2026-12-04_14-30-12.jpg.' }),
+      el('div', { class: 'dialog-knoepfe' }, el('button', { class: 'knopf', type: 'button', text: 'Abbrechen', onclick: () => dlg.close() }), los));
+    chipsBox.append(...tags.map((t) => {
+      const c = el('button', { type: 'button', class: 'tag-chip', 'data-tag': t.id, style: `--tagfarbe:${t.farbe || '#a8b4c4'}`, 'aria-pressed': 'false', text: t.name,
+        onclick: () => {
+          if (gewaehlteTags.has(t.id)) gewaehlteTags.delete(t.id); else gewaehlteTags.add(t.id);
+          chipUmschalten(c, gewaehlteTags.has(t.id));
+        } });
+      return c;
+    }));
+    dlg.addEventListener('close', () => { dlg.remove(); fertig(ergebnis); });
+    document.body.append(dlg);
+    if (vorschlag) ordnerSetzen(vorschlag);   // zuletzt im Album geöffneter Ordner ist vorgewählt
+    pruefen(); dlg.showModal();
+  });
+}
+
+// ---------- Auf dem iPhone löschen ----------
+const iphoneWarnung = (n) => `${dateien(n)} auf dem iPhone löschen?\n\n` +
+  'Gelöscht wird nur, was per USB geholt wurde und nachweislich (Prüfsumme) im Album liegt.\n\n' +
+  'Achtung: Das Löschen über USB ist endgültig – die Bilder landen auf dem iPhone NICHT in „Zuletzt gelöscht“. ' +
+  'Ist iCloud-Fotos eingeschaltet, verschwinden sie auch aus iCloud und von deinen anderen Geräten.\n\n' +
+  'Das iPhone muss angeschlossen und entsperrt sein.';
+
+async function iphoneLoeschenStarten(hashes) {
+  try {
+    const e = await postJson('/api/eingang/iphone_loeschen', hashes ? { hashes } : {});
+    if (e.anzahl) meldung(`${dateien(e.anzahl)} werden auf dem iPhone gelöscht …`);
+    return e.anzahl;
+  } catch (e) { alert(e.message); return 0; }
+}
+
+// ---------- Kachelgröße (Normal ist Standard; Wahl bleibt pro Gerät gespeichert) ----------
+const GROESSEN = [['', 'Normal'], ['gross', 'Groß'], ['riesig', 'Sehr groß']];
+function groessenSchalter(raster) {
+  let jetzt = ''; try { jetzt = localStorage.getItem('bildband.importgroesse') || ''; } catch { /* privat */ }
+  if (!GROESSEN.some(([w]) => w === jetzt)) jetzt = '';
+  const knoepfe = GROESSEN.map(([wert, text]) => el('button', { class: 'knopf klein', type: 'button', text, 'aria-pressed': String(wert === jetzt),
+    onclick: () => {
+      setzen(wert);
+      try { localStorage.setItem('bildband.importgroesse', wert); } catch { /* privat */ }
+    } }));
+  const setzen = (wert) => {
+    raster.classList.remove('gross', 'riesig'); if (wert) raster.classList.add(wert);
+    knoepfe.forEach((k, i) => k.setAttribute('aria-pressed', String(GROESSEN[i][0] === wert)));
+  };
+  setzen(jetzt);
+  return el('div', { class: 'groessen-schalter', role: 'group', 'aria-label': 'Bildgröße' }, ...knoepfe);
+}
+
+// ---------- Die Ansicht ----------
+let iphoneUhr = null;
+let nachImportLoeschen = false;   // Kästchen „Nach dem Import auf dem iPhone löschen“
+const gewaehlt = new Set();   // bleibt beim Neuaufbau der Ansicht erhalten (z. B. während eines Abrufs)
+export async function zeigeImport(inhalt, ctx) {
+  const { setzePfad, setzeReiter, ordnerWaehlen, ordnerHref, aktualisiereZaehler } = ctx;
+  setzeReiter(''); setzePfad([{ name: 'Import' }]);
+  clearTimeout(iphoneUhr);
+  const info = await holeJson('/api/eingang');
+  const liste = info.dateien;
+  nachImportLoeschen = !!info.iphone_nach_import_loeschen;   // gespeicherter Zustand des Kästchens (bleibt nach Neustart)
+  aktualisiereZaehler(liste.length);
+  const da = new Set(liste.map((d) => d.id));
+  for (const id of [...gewaehlt]) if (!da.has(id)) gewaehlt.delete(id);
+  const y = window.scrollY;
+  // Neu aufbauen (Auswahl und Scrollposition bleiben); nur solange „Import“ offen ist
+  const neuLaden = async () => {
+    if (!location.hash.startsWith('#/import')) return;
+    await zeigeImport(inhalt, ctx); window.scrollTo(0, y);
+  };
+
+  // --- Hinzufügen ---
+  const fortschritt = el('span', { class: 'import-fortschritt', role: 'status' });
+  const datei = el('input', { type: 'file', multiple: true, accept: 'image/*,video/*', class: 'unsichtbar',
+    onchange: async () => { await hochladen(datei.files, (t) => { fortschritt.textContent = t; }); datei.value = ''; zeigeImport(inhalt, ctx); } });
+  const hinzu = el('section', { class: 'import-hinzu' },
+    el('button', { class: 'knopf haupt', type: 'button', text: '📷 Bilder hinzufügen …', onclick: () => datei.click() }), datei,
+    el('p', { class: 'hinweis klein', text: 'Am iPhone: Bildband im Browser öffnen, hier tippen und in der Fotoauswahl die gewünschten Bilder antippen. ' +
+      'Am PC: Dateien auswählen oder einfach hierher ziehen.' }),
+    fortschritt);
+
+  const iz = info.iphone;
+  if (zustand.lokal || iz.laeuft || iz.ende || (info.iphone_sicher && zustand.loeschenErlaubt)) {   // USB-Abruf nur am PC; Stand überall
+    const seit = el('input', { type: 'date', value: info.iphone_zuletzt || heute(30), max: heute(), 'aria-label': 'Aufnahmen ab' });
+    const stand = el('p', { class: 'hinweis klein', role: 'status' });
+    const knopf = el('button', { class: 'knopf', type: 'button', text: '🔌 Vom iPhone holen (USB)', disabled: iz.laeuft, onclick: async () => {
+      try { await postJson('/api/eingang/iphone', { seit: seit.value }); zeigeImport(inhalt, ctx); }
+      catch (e) { alert(e.message); }
+    } });
+    // Aufräumen: alles, was per USB geholt wurde und sicher im Album liegt, auf dem iPhone löschen
+    const aufraeumen = info.iphone_sicher && zustand.loeschenErlaubt && !iz.laeuft
+      ? el('button', { class: 'knopf gefahr', type: 'button', text: `🗑 Auf dem iPhone löschen (${zahl(info.iphone_sicher)} sicher im Album) …`, onclick: async () => {
+        if (!confirm(iphoneWarnung(info.iphone_sicher))) return;
+        await iphoneLoeschenStarten(null); zeigeImport(inhalt, ctx);
+      } }) : null;
+    if (iz.laeuft) {
+      const zeige = (z) => {
+        stand.textContent = z.art === 'loeschen'
+          ? `Auf dem iPhone löschen … ${zahl(z.fertig)} / ${zahl(z.gesamt)} · ${zahl(z.geloescht)} gelöscht`
+          : `${z.schritt}` + (z.gesamt ? ` ${zahl(z.fertig)} / ${zahl(z.gesamt)}` : '') + ` · ${zahl(z.neu)} neu im Eingang`;
+      };
+      zeige(iz);
+      // Während des Abrufs nur den Stand aktualisieren; neu aufbauen erst, wenn neue Dateien da sind oder der Abruf endet
+      const beobachten = async () => {
+        if (!location.hash.startsWith('#/import') || !stand.isConnected) return;
+        try {
+          const s = await holeJson('/api/status');
+          if (!s.iphone.laeuft || s.eingang !== liste.length) return neuLaden();
+          zeige(s.iphone);
+        } catch { /* Server kurz nicht erreichbar */ }
+        iphoneUhr = setTimeout(beobachten, 3000);
+      };
+      iphoneUhr = setTimeout(beobachten, 3000);
+    } else if (iz.ende) {
+      const was = iz.art === 'loeschen' ? `Löschen um ${iz.ende}` : `Abruf um ${iz.ende}`;
+      stand.textContent = iz.fehler ? `${was}: ${iz.fehler}`
+        : iz.art === 'loeschen' ? `${was} fertig: ${dateien(iz.geloescht)} auf dem iPhone gelöscht.` : `${was} fertig: ${dateien(iz.neu)} neu geholt.`;
+      if (iz.fehler) stand.classList.add('fehler');
+    } else {
+      stand.textContent = 'iPhone per Kabel anschließen, entsperren und bei Bedarf „Vertrauen“ antippen. Geholt werden nur Aufnahmen, die Bildband noch nicht geholt hat.';
+    }
+    hinzu.append(zustand.lokal ? el('div', { class: 'import-iphone' }, knopf, el('label', {}, 'Aufnahmen ab ', seit)) : null,
+      aufraeumen ? el('div', { class: 'import-iphone' }, aufraeumen) : null, stand);
+  }
+
+  // Ziehen & Ablegen am PC
+  inhalt.ondragover = (e) => { if (e.dataTransfer?.types.includes('Files')) { e.preventDefault(); inhalt.classList.add('ablegen'); } };
+  inhalt.ondragleave = (e) => { if (e.target === inhalt) inhalt.classList.remove('ablegen'); };
+  inhalt.ondrop = async (e) => {
+    e.preventDefault(); inhalt.classList.remove('ablegen');
+    await hochladen(e.dataTransfer.files, (t) => { fortschritt.textContent = t; }); zeigeImport(inhalt, ctx);
+  };
+
+  const kopf = el('div', { class: 'titelzeile' }, el('h1', { text: 'Import' }),
+    el('span', { class: 'zahl', text: liste.length ? `${dateien(liste.length)} im Eingang` : 'Eingang leer' }));
+  if (!liste.length) {
+    inhalt.replaceChildren(kopf, hinzu, el('p', { class: 'hinweis', text: 'Im Eingang liegt nichts. Hole Bilder mit einem der Knöpfe oben. Erst wenn du sie auswählst und „Importieren“ tippst, kommen sie ins Album.' }));
+    return;
+  }
+
+  // --- Eingang: auswählen ---
+  const schon = liste.filter((d) => d.a).length;
+  const leiste = el('div', { class: 'auswahl-leiste import-leiste' });
+  const text = el('span');
+  const importKnopf = el('button', { class: 'knopf haupt', type: 'button', text: 'Importieren …' });
+  const wegKnopf = el('button', { class: 'knopf gefahr', type: 'button', text: 'Verwerfen' });
+  const aufhebenKnopf = el('button', { class: 'knopf', type: 'button', text: '✕ Auswahl aufheben', onclick: () => alle(() => false) });
+  leiste.append(text, aufhebenKnopf, importKnopf, wegKnopf);
+  const kacheln = new Map();
+  const zaehlen = () => {
+    text.textContent = `${zahl(gewaehlt.size)} von ${zahl(liste.length)} ausgewählt`;
+    aufhebenKnopf.hidden = !gewaehlt.size;
+    importKnopf.disabled = wegKnopf.disabled = !gewaehlt.size;
+    importKnopf.disabled ||= !zustand.loeschenErlaubt;
+  };
+  const setze = (id, an) => {
+    if (an) gewaehlt.add(id); else gewaehlt.delete(id);
+    const k = kacheln.get(id); k.classList.toggle('gewaehlt', an); k.setAttribute('aria-pressed', an);
+  };
+  const raster = el('div', { class: 'raster' });
+  let letzterMonat = null;
+  for (const d of liste) {
+    const m = d.d ? d.d.slice(0, 7) : 'ohne';
+    if (m !== letzterMonat) {
+      letzterMonat = m;
+      raster.append(el('div', { class: 'monatskopf', text: m === 'ohne' ? 'ohne Datum' : `${MONATE[+m.slice(5, 7) - 1]} ${m.slice(0, 4)}` }));
+    }
+    const img = el('img', { src: `/eingang/vorschau/${d.id}`, alt: d.n, loading: 'lazy', decoding: 'async', draggable: 'false' });
+    img.addEventListener('load', () => img.classList.add('da'), { once: true });
+    img.addEventListener('error', () => img.classList.add('da'), { once: true });
+    const k = el('button', { class: 'kachel' + (gewaehlt.has(d.id) ? ' gewaehlt' : ''), type: 'button', 'aria-pressed': String(gewaehlt.has(d.id)),
+      title: d.n + (d.a ? `\nliegt schon im Album (${d.a})` : ''),
+      onclick: (e) => { if (e.target.closest('.lupe')) return grossAnsehen(d); setze(d.id, !gewaehlt.has(d.id)); zaehlen(); } },
+      img,
+      d.t === 'video' ? el('span', { class: 'video', text: '▶ Video' }) : null,
+      d.a ? el('span', { class: 'schon', text: 'schon im Album' }) : null,
+      el('span', { class: 'lupe', title: 'Groß ansehen', 'aria-label': 'Groß ansehen', text: '🔍' }),
+      el('span', { class: 'haken', 'aria-hidden': 'true', text: '✓' }));
+    kacheln.set(d.id, k); raster.append(k);
+  }
+  const alle = (filter) => { for (const d of liste) setze(d.id, filter(d)); zaehlen(); };
+
+  // Kästchen „Nach dem Import auf dem iPhone löschen“ – nur, wenn per USB geholte Bilder im Eingang liegen
+  const vomIphone = liste.filter((d) => d.i).length;
+  const iphoneKaestchen = vomIphone && zustand.loeschenErlaubt ? (() => {
+    const box = el('input', { type: 'checkbox', checked: nachImportLoeschen, onchange: () => {
+      if (box.checked && !confirm('Nach dem Import auf dem iPhone löschen?\n\n' +
+        'Gilt für Bilder, die per USB vom iPhone geholt wurden. Gelöscht wird erst, wenn die Kopie im Album per Prüfsumme bestätigt ist.\n\n' +
+        'Achtung: Das Löschen über USB ist endgültig – die Bilder landen auf dem iPhone NICHT in „Zuletzt gelöscht“. ' +
+        'Ist iCloud-Fotos eingeschaltet, verschwinden sie auch aus iCloud und von deinen anderen Geräten.')) box.checked = false;
+      nachImportLoeschen = box.checked;
+      postJson('/api/eingang/einstellung', { iphone_nach_import_loeschen: box.checked })
+        .catch((e) => alert(`Einstellung nicht gespeichert: ${e.message}`));
+    } });
+    return el('label', { class: 'import-kaestchen', title: `${zahl(vomIphone)} Bilder im Eingang stammen per USB vom iPhone` },
+      box, el('span', { text: 'Nach dem Import auf dem iPhone löschen' }));
+  })() : null;
+
+  importKnopf.addEventListener('click', async () => {
+    const wahl = await importDialog(gewaehlt.size, info, ordnerWaehlen, ctx.letzterOrdner?.() || '');
+    if (!wahl) return;
+    for (const name of wahl.neue_tags) {
+      try { wahl.tag_ids.push((await postJson('/api/tags/anlegen', { name })).id); }
+      catch (e) { alert(`Tag „${name}“: ${e.message}`); return; }
+    }
+    const ids = [...gewaehlt]; let ok = 0, da = 0; const fehler = [], ordner = new Set(), sicher = [];
+    const loeschenDanach = nachImportLoeschen && iphoneKaestchen;   // nur, wenn das Kästchen sichtbar und angehakt ist
+    importKnopf.disabled = wegKnopf.disabled = true;
+    for (let i = 0; i < ids.length; i += 25) {
+      text.textContent = `Wird importiert … ${zahl(i)} / ${zahl(ids.length)}`;
+      try {
+        const e = await postJson('/api/eingang/importieren', { ...wahl, ids: ids.slice(i, i + 25) });
+        ok += e.ok; da += e.schon; fehler.push(...e.fehler); e.ordner.forEach((o) => ordner.add(o)); sicher.push(...e.hashes);
+      } catch (e) { fehler.push(e.message); break; }
+    }
+    // Häkchen gesetzt: was jetzt sicher im Album liegt, auf dem iPhone löschen (der Server prüft das noch einmal)
+    if (loeschenDanach && sicher.length) await iphoneLoeschenStarten(sicher);
+    const ziel = ordner.size === 1 ? [...ordner][0] : (wahl.art === 'import' ? info.import_ordner : null);
+    meldung(`${dateien(ok)} importiert` + (da ? `, ${zahl(da)} lagen schon im Album` : '') + '.',
+      ziel != null ? { text: 'Zum Ordner', aktion: () => { location.hash = ordnerHref(ziel); } } : null);
+    if (fehler.length) alert(`${fehler.length} Datei(en) konnten nicht importiert werden:\n\n` + fehler.slice(0, 10).join('\n'));
+    document.dispatchEvent(new CustomEvent('bildband:geaendert'));
+  });
+  wegKnopf.addEventListener('click', async () => {
+    const n = gewaehlt.size;
+    if (!confirm(`${dateien(n)} aus dem Eingang verwerfen?\n\nNur die Kopie im Eingang wird gelöscht. Das Album und die Fotos auf dem iPhone bleiben unverändert` +
+      (zustand.lokal ? ', und Bildband holt sie beim nächsten Abruf vom iPhone nicht noch einmal.' : '.'))) return;
+    try { const e = await postJson('/api/eingang/verwerfen', { ids: [...gewaehlt] }); meldung(`${dateien(e.anzahl)} verworfen.`); }
+    catch (e) { alert(e.message); }
+    zeigeImport(inhalt, ctx);
+  });
+
+  zaehlen();
+  inhalt.replaceChildren(...[kopf, hinzu,
+    el('h2', { class: 'abschnitt', text: 'Im Eingang – antippen wählt aus' }),
+    schon ? el('p', { class: 'hinweis klein', text: `${zahl(schon)} ${schon === 1 ? 'Datei liegt' : 'Dateien liegen'} schon im Album (gleicher Inhalt). Beim Import werden sie übersprungen.` }) : null,
+    el('div', { class: 'titel-knoepfe import-wahl' },
+      el('button', { class: 'knopf klein', type: 'button', text: 'Alle neuen auswählen', onclick: () => alle((d) => !d.a) }),
+      el('button', { class: 'knopf klein', type: 'button', text: 'Alle', onclick: () => alle(() => true) }),
+      el('button', { class: 'knopf klein', type: 'button', text: 'Auswahl aufheben', onclick: () => alle(() => false) }),
+      iphoneKaestchen, groessenSchalter(raster)),
+    raster, leiste].filter(Boolean));   // replaceChildren würde null als Text „null“ einfügen
+  document.body.classList.add('import-offen');
+}

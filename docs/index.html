@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bildband – dein privates Fotoalbum im Browser</title>
+  <meta name="description" content="Bildband zeigt den Bilder-Ordner auf deinem PC als schnelles Fotoalbum – am PC und am Handy im WLAN. Ohne Cloud, ohne Konto, ohne Tracking.">
+  <meta name="theme-color" content="#121418">
+  <link rel="icon" href="bilder/icon.svg" type="image/svg+xml">
+  <style>
+    :root {
+      --grund: #121418; --flaeche: #1b1e24; --flaeche2: #252a32; --linie: #2f3540;
+      --text: #e8eaee; --text2: #a3aab6; --akzent: #e0a84f; --akzent2: #f3c77d;
+      --breite: 1080px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; background: var(--grund); color: var(--text); line-height: 1.6;
+      font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    a { color: var(--akzent2); }
+    img { max-width: 100%; display: block; }
+    .huelle { max-width: var(--breite); margin: 0 auto; padding: 0 20px; }
+
+    /* Kopf */
+    header { position: sticky; top: 0; z-index: 5; background: rgba(18,20,24,.9); backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--linie); }
+    header .huelle { display: flex; align-items: center; gap: 16px; min-height: 60px; }
+    .marke { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; color: var(--text); text-decoration: none; }
+    header nav { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+    header nav a { color: var(--text2); text-decoration: none; padding: 10px 12px; border-radius: 999px; font-size: .95rem; }
+    header nav a:hover { background: var(--flaeche2); color: var(--text); }
+    @media (max-width: 640px) { header nav a.weg { display: none; } }
+
+    /* Einstieg */
+    .held { padding: 72px 0 40px; text-align: center; }
+    .held h1 { font-size: clamp(2rem, 5vw, 3.2rem); line-height: 1.15; margin: 0 0 16px; letter-spacing: -.01em; }
+    .held h1 span { color: var(--akzent); }
+    .held p.unter { font-size: 1.2rem; color: var(--text2); max-width: 680px; margin: 0 auto 28px; }
+    .knoepfe { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .knopf { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px;
+      text-decoration: none; font-weight: 600; border: 1px solid var(--linie); color: var(--text); background: var(--flaeche); }
+    .knopf:hover { background: var(--flaeche2); }
+    .knopf.haupt { background: var(--akzent); border-color: var(--akzent); color: #111; }
+    .knopf.haupt:hover { background: var(--akzent2); }
+    .marken { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 26px; }
+    .marken span { font-size: .85rem; color: var(--text2); border: 1px solid var(--linie); border-radius: 999px; padding: 4px 12px; }
+    .buehne { margin: 44px auto 0; border-radius: 14px; overflow: hidden; border: 1px solid var(--linie);
+      box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+
+    /* Abschnitte */
+    section { padding: 64px 0; }
+    section + section { border-top: 1px solid var(--linie); }
+    h2 { font-size: clamp(1.5rem, 3.4vw, 2rem); margin: 0 0 12px; }
+    .einleitung { color: var(--text2); max-width: 720px; margin: 0 0 32px; }
+    .raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+    .karte { background: var(--flaeche); border: 1px solid var(--linie); border-radius: 12px; padding: 22px; }
+    .karte .sym { font-size: 1.6rem; line-height: 1; margin-bottom: 10px; }
+    .karte h3 { margin: 0 0 6px; font-size: 1.08rem; }
+    .karte p { margin: 0; color: var(--text2); font-size: .96rem; }
+
+    /* Bilder im Wechsel */
+    .zeile { display: grid; grid-template-columns: 1.4fr 1fr; gap: 36px; align-items: center; margin-bottom: 56px; }
+    .zeile:last-child { margin-bottom: 0; }
+    .zeile.anders { grid-template-columns: 1fr 1.4fr; }
+    .zeile.anders figure { order: 2; }
+    .zeile figure { margin: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--linie); }
+    .zeile.hoch { grid-template-columns: 1fr 1fr; }
+    .zeile.hoch figure { max-width: 340px; justify-self: center; }
+    .zeile h3 { font-size: 1.3rem; margin: 0 0 10px; }
+    .zeile p { color: var(--text2); margin: 0 0 10px; }
+    @media (max-width: 760px) {
+      .zeile, .zeile.anders, .zeile.hoch { grid-template-columns: 1fr; gap: 18px; }
+      .zeile.anders figure { order: 0; }
+    }
+
+    /* Schritte */
+    ol.schritte { list-style: none; padding: 0; margin: 0; counter-reset: s; display: grid; gap: 14px; }
+    ol.schritte li { counter-increment: s; position: relative; padding: 18px 20px 18px 66px; background: var(--flaeche);
+      border: 1px solid var(--linie); border-radius: 12px; }
+    ol.schritte li::before { content: counter(s); position: absolute; left: 18px; top: 16px; width: 32px; height: 32px;
+      border-radius: 999px; background: var(--akzent); color: #111; font-weight: 700; display: grid; place-items: center; }
+    ol.schritte strong { display: block; margin-bottom: 4px; }
+    ol.schritte p { margin: 0; color: var(--text2); }
+    code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; background: var(--flaeche2); padding: 2px 6px; border-radius: 6px; color: var(--text); }
+    pre { background: #0c0d10; border: 1px solid var(--linie); border-radius: 10px; padding: 12px 14px; overflow-x: auto; margin: 10px 0 0; }
+    pre code { background: none; padding: 0; }
+
+    /* Datenschutz */
+    .liste-haken { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+    .liste-haken li { padding-left: 34px; position: relative; color: var(--text2); }
+    .liste-haken li::before { content: '✓'; position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 999px;
+      background: rgba(143,209,143,.15); color: #8fd18f; display: grid; place-items: center; font-size: .85rem; font-weight: 700; }
+    .liste-haken strong { color: var(--text); }
+    .hinweis { margin-top: 22px; padding: 14px 18px; border-left: 3px solid var(--akzent); background: var(--flaeche); border-radius: 0 10px 10px 0; color: var(--text2); }
+
+    footer { border-top: 1px solid var(--linie); padding: 28px 0 40px; color: var(--text2); font-size: .9rem; }
+    footer .huelle { display: flex; gap: 16px; flex-wrap: wrap; justify-content: space-between; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="huelle">
+      <a class="marke" href="#"><img src="bilder/icon.svg" alt="" width="30" height="30">Bildband</a>
+      <nav aria-label="Seite">
+        <a class="weg" href="#funktionen">Funktionen</a>
+        <a class="weg" href="#einblicke">Einblicke</a>
+        <a href="#start">Installation</a>
+        <a href="https://github.com/USgames/Bildband">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="held">
+      <div class="huelle">
+        <h1>Dein Fotoalbum.<br><span>Auf deinem PC.</span></h1>
+        <p class="unter">Bildband zeigt den Bilder-Ordner auf deinem PC als schnelles, schönes Album – im Browser am PC und am Handy im heimischen WLAN. Ohne Cloud, ohne Konto, ohne Tracking.</p>
+        <div class="knoepfe">
+          <a class="knopf haupt" href="https://github.com/USgames/Bildband/archive/refs/heads/main.zip">⤓ Herunterladen (ZIP)</a>
+          <a class="knopf" href="https://github.com/USgames/Bildband">Quellcode auf GitHub</a>
+        </div>
+        <div class="marken"><span>Python</span><span>läuft lokal</span><span>Windows 10/11</span><span>PC &amp; Handy</span><span>MIT-Lizenz</span></div>
+        <div class="buehne"><img src="bilder/ordner.png" alt="Bildband: Ordneransicht mit Titelbildern" width="1280" height="800"></div>
+      </div>
+    </div>
+
+    <section id="funktionen">
+      <div class="huelle">
+        <h2>Was Bildband kann</h2>
+        <p class="einleitung">Deine Fotos bleiben, wo sie sind. Bildband liest den Ordner, merkt sich alles in einer eigenen kleinen Datenbank und verändert im Album nur etwas, wenn du es ausdrücklich willst.</p>
+        <div class="raster">
+          <div class="karte"><div class="sym">📁</div><h3>Ordner &amp; Zeitleiste</h3><p>Deine Ordnerstruktur mit Titelbildern – oder alle Aufnahmen nach Jahr und Monat, mit Datum aus EXIF, Dateiname oder Ordner.</p></div>
+          <div class="karte"><div class="sym">🏷</div><h3>Tags &amp; Favoriten</h3><p>Beliebig viele Tags pro Bild, viele Bilder auf einmal taggen, kombiniert filtern über alle Ordner hinweg. Dazu ♥ für Favoriten.</p></div>
+          <div class="karte"><div class="sym">⧉</div><h3>Dubletten finden</h3><p>Gleiche Bilder erkennt Bildband am Inhalt, auch unter anderem Namen – mit allen Speicherorten und Aufräum-Vorschlag.</p></div>
+          <div class="karte"><div class="sym">🔁</div><h3>Umzugsfest</h3><p>Tags und Favoriten hängen am Inhalt der Datei, nicht am Pfad. Verschieben oder umbenennen im Explorer schadet nicht.</p></div>
+          <div class="karte"><div class="sym">🗑</div><h3>Papierkorb mit Rückweg</h3><p>Löschen heißt nur verschieben in einen Papierkorb-Ordner im Album. Alles lässt sich wiederherstellen.</p></div>
+          <div class="karte"><div class="sym">⤓</div><h3>Import vom Handy</h3><p>Bilder hochladen, ablegen oder per USB vom iPhone holen. Erst ansehen und taggen, dann ins Album – nichts doppelt.</p></div>
+          <div class="karte"><div class="sym">▶</div><h3>Videos</h3><p>Videos laufen direkt im Browser. Beim Darüberfahren zeigt ein kleines Daumenkino, was drin ist.</p></div>
+          <div class="karte"><div class="sym">📱</div><h3>Fürs Handy gemacht</h3><p>Dunkles Design, große Tippflächen, Wischen zum Blättern. Am Handy einfach die Adresse aus dem WLAN aufrufen.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="einblicke">
+      <div class="huelle">
+        <h2>Einblicke</h2>
+        <p class="einleitung">Die Screenshots zeigen ein Demo-Album mit gezeichneten Testbildern.</p>
+
+        <div class="zeile">
+          <figure><img src="bilder/tags.png" alt="Tag-Ansicht mit den kombinierten Tags Urlaub und Berge" loading="lazy" width="1280" height="800"></figure>
+          <div><h3>Finden statt suchen</h3><p>Tippe auf „Urlaub“, dann auf „Berge“ – und du siehst alle Bilder mit beiden Tags, egal in welchem Ordner sie liegen. Favoriten lassen sich genauso dazunehmen.</p></div>
+        </div>
+
+        <div class="zeile anders">
+          <figure><img src="bilder/tag-dialog.jpg" alt="Dialog zum Taggen von drei ausgewählten Bildern" loading="lazy" width="800" height="600"></figure>
+          <div><h3>Viele Bilder auf einmal</h3><p>Bilder auswählen, „Tags …“ antippen, fertig. Der Dialog zeigt, welche Tags alle, einige oder keine der gewählten Bilder haben. Neue Tags legst du direkt beim Tippen an.</p></div>
+        </div>
+
+        <div class="zeile">
+          <figure><img src="bilder/vollbild.jpg" alt="Vollbild mit Infos, Tags und Favoriten-Herz" loading="lazy" width="800" height="600"></figure>
+          <div><h3>Vollbild mit allen Infos</h3><p>Datum, Ordner, Größe, Tags und Favorit auf einen Blick. Blättern mit Pfeiltasten oder Wischen, ein Klick zeigt das Bild in Originalgröße.</p></div>
+        </div>
+
+        <div class="zeile anders">
+          <figure><img src="bilder/dubletten.png" alt="Dubletten-Ansicht mit zwei gleichen Bildern an verschiedenen Orten" loading="lazy" width="1280" height="800"></figure>
+          <div><h3>Doppeltes aufräumen</h3><p>Bildband zeigt jede Gruppe gleicher Bilder mit allen Speicherorten. „Nur dieses behalten“ – die übrigen Kopien wandern in den Papierkorb.</p></div>
+        </div>
+
+        <div class="zeile hoch">
+          <figure><img src="bilder/handy.jpg" alt="Bildband am Handy: Tag-Ansicht" loading="lazy" width="390" height="760"></figure>
+          <div><h3>Am Handy im WLAN</h3><p>Bildband läuft auf dem PC, das Handy ruft nur die Seite auf. So hast du dein ganzes Album auf dem Sofa dabei – ohne etwas hochzuladen.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="start">
+      <div class="huelle">
+        <h2>In fünf Minuten startklar</h2>
+        <p class="einleitung">Bildband braucht Python und zwei Pakete. Getestet unter Windows 11.</p>
+        <ol class="schritte">
+          <li><strong>Python installieren</strong><p>Von <a href="https://www.python.org/downloads/">python.org</a>. Bei der Installation „Add python.exe to PATH“ anhaken.</p></li>
+          <li><strong>Bildband herunterladen</strong><p><a href="https://github.com/USgames/Bildband/archive/refs/heads/main.zip">ZIP herunterladen</a> und entpacken.</p></li>
+          <li><strong>Pakete installieren</strong><p>Im entpackten Ordner eine Eingabeaufforderung öffnen:</p><pre><code>pip install -r requirements.txt</code></pre></li>
+          <li><strong>Album-Ordner angeben und starten</strong><p>Beim ersten Mal den Ordner mit deinen Bildern angeben – Bildband merkt ihn sich:</p><pre><code>python bildband.py --album "D:\Meine Bilder" --browser</code></pre><p>Danach genügt ein Doppelklick auf <code>Bildband starten.bat</code>.</p></li>
+          <li><strong>Optional: ExifTool</strong><p>Für das genaue Aufnahmedatum <a href="https://exiftool.org/">ExifTool</a> installieren. Ohne ExifTool kommt das Datum aus Dateiname oder Ordner.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="datenschutz">
+      <div class="huelle">
+        <h2>Deine Bilder bleiben bei dir</h2>
+        <ul class="liste-haken">
+          <li><strong>Keine Cloud, kein Konto.</strong> Bildband läuft vollständig auf deinem PC.</li>
+          <li><strong>Kein Tracking, keine Cookies, keine externen Dienste.</strong> Auch die Oberfläche lädt nichts aus dem Internet.</li>
+          <li><strong>Nur lesen als Grundsatz.</strong> Eigene Daten liegen im Unterordner <code>daten\</code>. Im Album ändert sich nur etwas auf deinen ausdrücklichen Klick.</li>
+          <li><strong>Nie endgültig löschen.</strong> Gelöschtes landet in einem Papierkorb-Ordner und lässt sich wiederherstellen.</li>
+        </ul>
+        <p class="hinweis">Hinweis: Im WLAN-Modus ist Bildband für alle Geräte im selben Netz ohne Passwort erreichbar – nutze ihn nur im vertrauenswürdigen Heimnetz, oder starte mit <code>--nur-pc</code>.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="huelle">
+      <span>Bildband · Open Source unter MIT-Lizenz</span>
+      <a href="https://github.com/USgames/Bildband">github.com/USgames/Bildband</a>
+    </div>
+  </footer>
+</body>
+</html>

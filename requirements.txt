@@ -1,0 +1,5 @@
+opencv-python
+numpy
+# optional: HEIC-Fotos (iPhone) anzeigen
+pillow
+pillow-heif

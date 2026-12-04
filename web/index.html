@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#121418">
+  <title>Bildband</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="kopf">
+    <a class="marke" href="#/ordner/" aria-label="Bildband – Startseite">
+      <img src="icon.svg" alt="" width="28" height="28"><span>Bildband</span>
+    </a>
+    <nav class="reiter" aria-label="Ansicht">
+      <a href="#/ordner/" data-reiter="ordner">Ordner</a>
+      <a href="#/zeit" data-reiter="zeit">Zeitleiste</a>
+      <a href="#/tags" data-reiter="tags">Tags</a>
+      <a href="#/dubletten" data-reiter="dubletten">Dubletten</a>
+    </nav>
+    <span id="status" class="status" hidden></span>
+    <a id="import-knopf" class="import-knopf" href="#/import" title="Importieren (iPhone, neue Bilder)" aria-label="Importieren">⤓<span id="import-zahl" class="import-zahl" hidden></span></a>
+    <button id="beenden" class="beenden" type="button" hidden title="Bildband beenden" aria-label="Bildband beenden">⏻</button>
+  </header>
+
+  <nav id="pfad" class="pfad" aria-label="Pfad"></nav>
+  <main id="inhalt" class="inhalt" tabindex="-1"></main>
+
+  <div id="vollbild" class="vollbild" hidden role="dialog" aria-modal="true" aria-label="Vollbild">
+    <div class="vb-buehne" id="vb-buehne"></div>
+    <button class="vb-knopf vb-zu" id="vb-zu" aria-label="Schließen (Esc)">✕</button>
+    <button class="vb-knopf vb-zurueck" id="vb-zurueck" aria-label="Vorheriges Bild">‹</button>
+    <button class="vb-knopf vb-weiter" id="vb-weiter" aria-label="Nächstes Bild">›</button>
+    <button class="vb-knopf vb-info-knopf" id="vb-info-knopf" aria-label="Informationen ein/aus">i</button>
+    <button class="vb-knopf vb-favorit" id="vb-favorit" aria-label="Favorit (F)" title="Favorit (F)" aria-pressed="false">♡</button>
+    <button class="vb-knopf vb-tags" id="vb-tags" aria-label="Tags (T)" title="Tags (T)">🏷</button>
+    <button class="vb-knopf vb-loeschen" id="vb-loeschen" aria-label="In den Papierkorb (Entf)" title="In den Papierkorb (Entf)" hidden>🗑</button>
+    <div class="vb-leiste" id="vb-leiste"></div>
+    <aside class="vb-info" id="vb-info" hidden></aside>
+  </div>
+
+  <div id="auswahl" class="auswahl-leiste" hidden>
+    <span id="auswahl-text">0 ausgewählt</span>
+    <button type="button" id="auswahl-alle" class="knopf">Alle</button>
+    <button type="button" id="auswahl-tags" class="knopf" hidden>🏷 Tags …</button>
+    <button type="button" id="auswahl-fav" class="knopf" hidden>♥ Favorit</button>
+    <button type="button" id="auswahl-verschieben" class="knopf" hidden>↦ Verschieben …</button>
+    <button type="button" id="auswahl-aktion" class="knopf gefahr">In den Papierkorb</button>
+    <button type="button" id="auswahl-ende" class="knopf">Fertig</button>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

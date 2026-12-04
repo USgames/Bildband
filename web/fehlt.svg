@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <rect width="200" height="200" fill="#252a32"/>
+  <path d="M60 70h80v60H60z" fill="none" stroke="#6b7280" stroke-width="6"/>
+  <path d="M60 70l80 60M140 70l-80 60" stroke="#6b7280" stroke-width="6"/>
+  <text x="100" y="165" fill="#9aa1ad" font-family="sans-serif" font-size="18" text-anchor="middle">keine Vorschau</text>
+</svg>
