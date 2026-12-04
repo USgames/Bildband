@@ -4,6 +4,7 @@ import { zustand, loeschen, wiederherstellen, postJson, meldung } from './aktion
 import { dublettenVergleich } from './dubletten.js';
 import { tagDialog, tagChip, favoritSetzen, alleTags } from './tags.js';
 import { zeigeImport } from './import.js';
+import { groessenSchalter } from './groesse.js';
 
 const inhalt = document.getElementById('inhalt');
 const pfadNav = document.getElementById('pfad');
@@ -246,6 +247,7 @@ async function zeigeDubletten() {
   const kinder = [el('div', { class: 'titelzeile' }, el('h1', { text: 'Dubletten' }),
     el('span', { class: 'zahl', text: `${zahl(gruppen.length)} ${gruppen.length === 1 ? 'Gruppe' : 'Gruppen'} · ${mb(doppelt)} mehrfach belegt` }),
     el('span', { class: 'titel-knoepfe' },
+      gruppen.length ? groessenSchalter() : null,
       zustand.loeschenErlaubt && imAlbum ? el('a', { class: 'knopf klein gefahr', href: '#/dubletten/aufraeumen', text: 'Aufräumen …' }) : null,
       el('a', { class: 'knopf klein', href: '#/papierkorb', text: '🗑 Papierkorb' })))];
   if (gruppen.length) kinder.push(el('p', { class: 'hinweis klein', text: imAlbum
@@ -458,7 +460,8 @@ async function zeigeOrdner(pfad) {
     throw e;
   }
   if (pfad) merkeOrdner(pfad);   // wird beim Import als Zielordner vorgeschlagen
-  const kinder = [titel(teile.at(-1) || 'Album', d.anzahl, d.dateien.length ? auswaehlenKnopf() : null, ordnerMenue(pfad, d.anzahl))];
+  const kinder = [titel(teile.at(-1) || 'Album', d.anzahl, d.dateien.length ? groessenSchalter() : null,
+    d.dateien.length ? auswaehlenKnopf() : null, ordnerMenue(pfad, d.anzahl))];
   if (d.ordner.length) {
     kinder.push(el('div', { class: 'karten' }, ...d.ordner.map((o) =>
       karte('#/ordner/' + kodiere(o.pfad), o.name, o.anzahl ? anzahlText(o.anzahl) : 'leer', o.titel))));
@@ -542,7 +545,8 @@ async function zeigePapierkorb() {
         if (e.fehler.length) alert(`${e.fehler.length} Einträge konnten nicht gelöscht werden:\n\n` + e.fehler.slice(0, 10).join('\n'));
       } catch (e) { alert(e.message); }
       neuLaden();
-    } }) : null),
+    } }) : null,
+    liste.length ? groessenSchalter() : null),
     el('p', { class: 'hinweis klein', text: (liste.length ? `${zahl(liste.length)} ${liste.length === 1 ? 'Eintrag' : 'Einträge'} · ${mb(summe)}. ` : '') +
       'Gelöschtes liegt im Album-Ordner unter „_Archiv\\Papierkorb“. Antippen wählt aus, dann „Wiederherstellen“. ' +
       '„Papierkorb leeren“ löscht alles darin endgültig.' })];
@@ -686,7 +690,8 @@ async function zeigeTags(auswahlText) {
           }, true)));
     }
   }
-  inhalt.replaceChildren(titel(namen.join(' + '), dateien.length, dateien.length ? auswaehlenKnopf() : null, verwalten),
+  inhalt.replaceChildren(titel(namen.join(' + '), dateien.length, dateien.length ? groessenSchalter() : null,
+    dateien.length ? auswaehlenKnopf() : null, verwalten),
     leiste,
     dateien.length ? raster(dateien) : el('p', { class: 'hinweis', text: sel.length > 1 ? 'Kein Bild hat alle gewählten Tags.' : 'Noch keine Bilder mit diesem Tag.' }));
 }
@@ -721,7 +726,7 @@ async function zeigeZeit(jahr, monat) {
   if (monat) teile.push({ name: MONATE[monat - 1] });
   else teile[1] = { name: jahrName };
   setzePfad(teile);
-  inhalt.replaceChildren(titel(monat ? `${MONATE[monat - 1]} ${jahr}` : jahrName, dateien.length, auswaehlenKnopf()),
+  inhalt.replaceChildren(titel(monat ? `${MONATE[monat - 1]} ${jahr}` : jahrName, dateien.length, dateien.length ? groessenSchalter() : null, auswaehlenKnopf()),
     raster(dateien, { monatsKoepfe: !monat }));
 }
 

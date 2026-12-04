@@ -1,6 +1,7 @@
 // Ansicht „Import“ (M5): Bilder in den Eingang holen, auswählen und ins Album übernehmen.
 import { zustand, postJson, meldung } from './aktionen.js';
 import { alleTags } from './tags.js';
+import { groessenSchalter } from './groesse.js';   // Kachelgröße: gemeinsam mit allen anderen Ansichten
 
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const zahl = (n) => n.toLocaleString('de-DE');
@@ -161,24 +162,6 @@ async function iphoneLoeschenStarten(hashes) {
     if (e.anzahl) meldung(`${dateien(e.anzahl)} werden auf dem iPhone gelöscht …`);
     return e.anzahl;
   } catch (e) { alert(e.message); return 0; }
-}
-
-// ---------- Kachelgröße (Normal ist Standard; Wahl bleibt pro Gerät gespeichert) ----------
-const GROESSEN = [['', 'Normal'], ['gross', 'Groß'], ['riesig', 'Sehr groß']];
-function groessenSchalter(raster) {
-  let jetzt = ''; try { jetzt = localStorage.getItem('bildband.importgroesse') || ''; } catch { /* privat */ }
-  if (!GROESSEN.some(([w]) => w === jetzt)) jetzt = '';
-  const knoepfe = GROESSEN.map(([wert, text]) => el('button', { class: 'knopf klein', type: 'button', text, 'aria-pressed': String(wert === jetzt),
-    onclick: () => {
-      setzen(wert);
-      try { localStorage.setItem('bildband.importgroesse', wert); } catch { /* privat */ }
-    } }));
-  const setzen = (wert) => {
-    raster.classList.remove('gross', 'riesig'); if (wert) raster.classList.add(wert);
-    knoepfe.forEach((k, i) => k.setAttribute('aria-pressed', String(GROESSEN[i][0] === wert)));
-  };
-  setzen(jetzt);
-  return el('div', { class: 'groessen-schalter', role: 'group', 'aria-label': 'Bildgröße' }, ...knoepfe);
 }
 
 // ---------- Die Ansicht ----------
@@ -371,7 +354,7 @@ export async function zeigeImport(inhalt, ctx) {
       el('button', { class: 'knopf klein', type: 'button', text: 'Alle neuen auswählen', onclick: () => alle((d) => !d.a) }),
       el('button', { class: 'knopf klein', type: 'button', text: 'Alle', onclick: () => alle(() => true) }),
       el('button', { class: 'knopf klein', type: 'button', text: 'Auswahl aufheben', onclick: () => alle(() => false) }),
-      iphoneKaestchen, groessenSchalter(raster)),
+      iphoneKaestchen, groessenSchalter()),
     raster, leiste].filter(Boolean));   // replaceChildren würde null als Text „null“ einfügen
   document.body.classList.add('import-offen');
 }

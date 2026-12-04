@@ -287,15 +287,21 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .import-iphone input { min-height: 44px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--linie); background: var(--grund); color: var(--text); font: inherit; }
 .hinweis.fehler { color: #ffb4ab; }
 .import-wahl { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
-/* Kachelgröße in der Importauswahl: Normal (Standard), Groß, Sehr groß */
-.groessen-schalter { display: inline-flex; gap: 4px; margin-left: auto; }
-.groessen-schalter .knopf[aria-pressed="true"] { background: var(--akzent); border-color: var(--akzent); color: #1a1a1a; }
-.raster.gross { --kachel: 220px; }
-.raster.riesig { --kachel: 340px; }
+/* Kachelgröße für alle Ansichten (groesse.js): Normal (Standard), Groß, Sehr groß – Klasse am <html>-Element */
+.groessen-schalter { display: inline-flex; gap: 0; border: 1px solid var(--linie); border-radius: 999px; overflow: hidden; flex: none; }
+.groessen-schalter .knopf { border: 0; border-radius: 0; background: var(--flaeche); padding: 0 12px; }
+.groessen-schalter .knopf + .knopf { border-left: 1px solid var(--linie); }
+.groessen-schalter .knopf[aria-pressed="true"] { background: var(--akzent); color: #1a1a1a; font-weight: 600; }
+.kachel-gross .raster { --kachel: 220px; }
+.kachel-riesig .raster { --kachel: 340px; }
+.kachel-gross .gruppe-bilder { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); max-width: 760px; }
+.kachel-riesig .gruppe-bilder { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); max-width: none; }
+/* Handy: Normal 3, Groß 2, Sehr groß 1 Spalte; der Schalter bekommt eine eigene Zeile */
 @media (max-width: 420px) {
-  .groessen-schalter { margin-left: 0; }
-  .raster.gross { grid-template-columns: repeat(2, 1fr); }
-  .raster.riesig { grid-template-columns: 1fr; }
+  .titel-knoepfe .groessen-schalter, .import-wahl .groessen-schalter { order: -1; flex-basis: 100%; }
+  .groessen-schalter .knopf { flex: 1; padding: 0 6px; }
+  .kachel-gross .raster, .kachel-gross .gruppe-bilder { grid-template-columns: repeat(2, 1fr); }
+  .kachel-riesig .raster, .kachel-riesig .gruppe-bilder { grid-template-columns: 1fr; }
 }
 body.import-offen .inhalt { padding-bottom: 96px; }
 .inhalt.ablegen { outline: 3px dashed var(--akzent); outline-offset: -6px; }
