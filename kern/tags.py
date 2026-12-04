@@ -33,20 +33,35 @@ def anlegen(con, name, farbe=None):
     with con:
         return con.execute('INSERT INTO tags(name, farbe) VALUES(?,?)', (name, farbe)).lastrowid
 
-def aendern(con, tid, name=None, farbe=None):
+def aendern(con, tid, name=None, farbe=None, zusammenfuehren=False):
+    """Name und/oder Farbe ändern. Gibt es den neuen Namen schon, werden mit zusammenfuehren=True beide Tags
+    vereint (alle Bilder bekommen den vorhandenen Tag, dieser hier verschwindet). Liefert die ID des Tags danach."""
     if not con.execute('SELECT 1 FROM tags WHERE id=?', (tid,)).fetchone(): raise TagFehler('Diesen Tag gibt es nicht mehr.')
     with con:
         if name is not None:
             name = _name(name)
             anderer = con.execute('SELECT id FROM tags WHERE name=? AND id<>?', (name, tid)).fetchone()
-            if anderer: raise TagFehler(f'Einen Tag „{name}“ gibt es schon.')
-            alt = con.execute('SELECT name FROM tags WHERE id=?', (tid,)).fetchone()['name']
+            alt = con.execute('SELECT name, auto FROM tags WHERE id=?', (tid,)).fetchone()
+            if anderer:
+                if not zusammenfuehren: raise TagFehler(f'Einen Tag „{name}“ gibt es schon.')
+                ziel = anderer['id']
+                # Zuordnungen übertragen; wo das Bild den Ziel-Tag schon hat, gewinnt „von Hand“ (quelle NULL)
+                con.execute('''INSERT INTO datei_tags(hash, tag_id, quelle) SELECT hash, ?, NULL FROM datei_tags WHERE tag_id=?
+                               ON CONFLICT(hash, tag_id) DO UPDATE SET quelle=NULL''', (ziel, tid))
+                if alt['auto'] or con.execute("SELECT 1 FROM datei_tags WHERE tag_id=? AND quelle='ordner' LIMIT 1", (tid,)).fetchone():
+                    con.execute('INSERT OR IGNORE INTO ordner_tag_aus VALUES(?)', (' '.join(alt['name'].split()).lower(),))
+                con.execute('DELETE FROM datei_tags WHERE tag_id=?', (tid,))
+                con.execute('DELETE FROM tags WHERE id=?', (tid,))
+                con.execute('UPDATE tags SET auto=0 WHERE id=?', (ziel,))
+                return ziel
+            alt = alt['name']
             if alt.lower() != name.lower() and con.execute("SELECT 1 FROM datei_tags WHERE tag_id=? AND quelle='ordner' LIMIT 1", (tid,)).fetchone():
                 # Ordner-Tag umbenannt: die Bilder behalten ihn (jetzt als eigener Tag), der Ordnername kommt nicht von selbst zurück
                 con.execute('UPDATE datei_tags SET quelle=NULL WHERE tag_id=?', (tid,))
                 con.execute('INSERT OR IGNORE INTO ordner_tag_aus VALUES(?)', (' '.join(alt.split()).lower(),))
             con.execute('UPDATE tags SET name=?, auto=0 WHERE id=?', (name, tid))   # umbenannt: gehört jetzt dem Nutzer
         if farbe: con.execute('UPDATE tags SET farbe=? WHERE id=?', (farbe, tid))
+    return tid
 
 def loeschen(con, tid):
     """Tag entfernen (die Bilder bleiben unberührt, nur die Zuordnung verschwindet – bei allen Bildern).

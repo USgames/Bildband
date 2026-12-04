@@ -87,6 +87,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args): pass
 
     def _json(self, obj, code=200):
+        # Nach einer Änderung am Album (verschieben, Ordner, Import, löschen): Ordner-Tags abgleichen, bevor geantwortet wird,
+        # damit die Oberfläche beim Neuladen schon die passenden Tags sieht
+        if code < 300 and getattr(self, '_ordner_tags_danach', False):
+            self._ordner_tags_danach = False
+            try: tags.ordner_tags_abgleichen()
+            except Exception as e: print(f'Ordner-Tags nicht abgeglichen: {e}', flush=True)
         b = json.dumps(obj, ensure_ascii=False).encode('utf-8')
         self.send_response(code); self.send_header('Content-Type', 'application/json; charset=utf-8')
         self.send_header('Content-Length', str(len(b))); self.send_header('Cache-Control', 'no-store'); self.end_headers()
@@ -158,6 +164,8 @@ class Handler(BaseHTTPRequestHandler):
         global letzte_nutzung
         letzte_nutzung = time.time()
         url = urllib.parse.urlsplit(self.path); weg = url.path
+        self._ordner_tags_danach = weg.startswith(('/api/ordner/', '/api/eingang/importieren', '/api/dateien/verschieben')) \
+            or weg in ('/api/loeschen', '/api/wiederherstellen')
         if weg == '/api/eingang/hochladen':   # Rohdaten einer Datei (nur nach daten\eingang, nicht ins Album)
             q = dict(urllib.parse.parse_qsl(url.query))
             con = db.verbinden()
@@ -209,7 +217,8 @@ class Handler(BaseHTTPRequestHandler):
                     was = weg[len('/api/tags/'):] if weg != '/api/favorit' else 'favorit'
                     if was == 'stand': erg = tags.stand_fuer(con, ids)   # nur lesen: Tag-Stand der gewählten Dateien
                     elif was == 'anlegen': erg = {'id': tags.anlegen(con, daten.get('name'), daten.get('farbe'))}
-                    elif was == 'aendern': tags.aendern(con, int(daten.get('id', 0)), daten.get('name'), daten.get('farbe')); erg = {'ok': True}
+                    elif was == 'aendern': erg = {'id': tags.aendern(con, int(daten.get('id', 0)), daten.get('name'), daten.get('farbe'),
+                                                                     bool(daten.get('zusammenfuehren')))}
                     elif was == 'loeschen': erg = {'anzahl': tags.loeschen(con, int(daten.get('id', 0)))}
                     elif was == 'zuweisen':
                         tids = [t for t in daten.get('tag_ids', []) if isinstance(t, int)]
