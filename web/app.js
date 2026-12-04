@@ -645,7 +645,7 @@ async function zeigeTags(auswahlText) {
     setzePfad([{ name: 'Tags' }]);
     inhalt.replaceChildren(titel('Tags', null, neuerTag),
       el('p', { class: 'hinweis klein', text: tags.length
-        ? 'Tippe auf einen Tag, um alle Bilder damit zu sehen – egal in welchem Ordner. Weitere Tags antippen grenzt ein (Bilder, die alle gewählten Tags haben). Ordnernamen sind automatisch Tags: Jedes Bild trägt die Namen seiner Ordner (ohne Jahres- und Datumsordner) – „Autos“ zeigt also alles aus Ordnern namens Autos samt Unterordnern.'
+        ? 'Tippe auf einen Tag, um alle Bilder damit zu sehen – egal in welchem Ordner. Weitere Tags antippen grenzt ein (Bilder, die alle gewählten Tags haben). Ordnernamen sind automatisch Tags: Jedes Bild trägt die Namen seiner Ordner (ohne Jahres- und Datumsordner) – „Autos“ zeigt also alles aus Ordnern namens Autos samt Unterordnern. Zum Löschen einen oder mehrere Tags antippen, dann „🗑 Tags löschen“.'
         : 'Noch keine Tags. Lege einen an, oder öffne ein Bild und tippe auf 🏷. In Ordnern und der Zeitleiste kannst du mit „Auswählen“ viele Bilder auf einmal taggen.' }),
       leiste);
     return;
@@ -654,19 +654,31 @@ async function zeigeTags(auswahlText) {
   setzePfad([{ name: 'Tags', href: '#/tags' }, { name: namen.join(' + ') }]);
   const dateien = await holeJson(`/api/tag?ids=${tagIds.join(',')}&fav=${nurFav ? 1 : 0}&ordner=${encodeURIComponent(ordnerNamen.join('|'))}`);
 
+  // Alle gewählten Tags löschen (ein oder mehrere; Favoriten und alte Ordner-Filter zählen nicht dazu)
+  const gewaehlte = tagIds.map((id) => tags.find((x) => x.id === id)).filter(Boolean);
+  const tagsLoeschen = async () => {
+    const liste = gewaehlte.map((t) => `• ${t.name} (${anzahlText(t.anzahl)})`).join('\n');
+    const einer = gewaehlte.length === 1;
+    if (!confirm(`${einer ? 'Diesen Tag' : `Diese ${gewaehlte.length} Tags`} löschen?\n\n${liste}\n\n`
+      + `${einer ? 'Der Tag wird' : 'Die Tags werden'} bei allen Bildern entfernt. Die Bilder selbst bleiben unverändert.`
+      + (gewaehlte.some((t) => t.ordner) ? `\n\nTags von Ordnernamen werden danach nicht mehr automatisch vergeben. (Wer einen später wieder will, legt ihn über „Neuer Tag“ neu an.)` : ''))) return;
+    let ok = 0;
+    for (const t of gewaehlte) if (await tagAktion('loeschen', { id: t.id })) ok++;
+    meldung(ok === 1 && einer ? `Tag „${gewaehlte[0].name}“ gelöscht.` : ok === gewaehlte.length ? `${ok} Tags gelöscht.` : `${ok} von ${gewaehlte.length} Tags gelöscht.`);
+    tagSuchtext = '';
+    if (location.hash === '#/tags') neuLaden(); else location.hash = '#/tags';
+  };
+  const loeschKnopf = gewaehlte.length ? el('button', { type: 'button', class: 'knopf klein gefahr',
+    text: gewaehlte.length === 1 ? '🗑 Tag löschen' : `🗑 ${gewaehlte.length} Tags löschen`,
+    title: 'Alle oben gewählten Tags löschen – weitere Tags antippen, um mehrere auf einmal zu löschen', onclick: tagsLoeschen }) : null;
+
   // Genau ein Tag gewählt: verwalten (umbenennen, Farbe, löschen)
-  let verwalten = null;
+  let verwalten = loeschKnopf;
   if (tagIds.length === 1 && !nurFav && !ordnerNamen.length) {
-    const t = tags.find((x) => x.id === tagIds[0]);
+    const t = gewaehlte[0];
     if (t) {
       const knopf = (text, aktion, gefahr) => el('button', { type: 'button', class: 'menue-eintrag' + (gefahr ? ' gefahr' : ''), text,
         onclick: (e) => { e.target.closest('details').open = false; aktion(); } });
-      const tagLoeschen = async () => {
-        if (!confirm(`Tag „${t.name}“ löschen?\n\nDer Tag wird bei allen Bildern entfernt (${anzahlText(t.anzahl)}). Die Bilder selbst bleiben unverändert.`
-          + (t.ordner ? `\n\nDer Tag stammt von einem Ordnernamen – er wird danach nicht mehr automatisch vergeben. (Wer ihn später wieder will, legt ihn über „Neuer Tag“ neu an.)` : ''))) return;
-        if (await tagAktion('loeschen', { id: t.id })) { meldung(`Tag „${t.name}“ gelöscht.`); location.hash = '#/tags'; }
-      };
-      const loeschKnopf = el('button', { type: 'button', class: 'knopf klein gefahr', text: '🗑 Tag löschen', onclick: tagLoeschen });
       verwalten = el('span', { class: 'titel-knoepfe' }, loeschKnopf, el('details', { class: 'menue' }, el('summary', { class: 'knopf klein', text: 'Tag …' }),
         el('div', { class: 'menue-liste' },
           knopf('Umbenennen', async () => {
@@ -675,7 +687,7 @@ async function zeigeTags(auswahlText) {
             if (await tagAktion('aendern', { id: t.id, name })) { meldung('Tag umbenannt.'); neuLaden(); }
           }),
           knopf('Farbe ändern …', () => farbeWaehlen(t)),
-          knopf('Tag löschen', tagLoeschen, true))));
+          knopf('Tag löschen', tagsLoeschen, true))));
     }
   }
   inhalt.replaceChildren(titel(namen.join(' + '), dateien.length, dateien.length ? groessenSchalter() : null,
