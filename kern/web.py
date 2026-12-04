@@ -1,7 +1,7 @@
 """HTTP-Server: liefert Oberfläche, JSON-API, Vorschaubilder und Originale (nur per Datei-ID)."""
 import os, json, re, time, mimetypes, threading, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from . import db, index, vorschau, papierkorb, ordner, tags, eingang
+from . import db, index, vorschau, papierkorb, ordner, tags, eingang, umwandeln
 
 WEB = os.path.join(db.PROJEKT, 'web')
 STATISCH = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -148,6 +148,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._fehler(404, 'nicht gefunden')
             m = re.fullmatch(r'/(vorschau|anzeige|original|daumenkino)/(\d+)', weg)
             if m: return self._medien(m[1], int(m[2]))
+            m = re.fullmatch(r'/abspielbar/(\d+)', weg)
+            if m: return self._abspielbar(int(m[1]))
             m = re.fullmatch(r'/papierkorb/(vorschau|original)/(\d+)', weg)
             if m: return self._papierkorb_medien(m[1], int(m[2]))
             m = re.fullmatch(r'/eingang/(vorschau|anzeige|original)/(\d+)', weg)
@@ -337,6 +339,27 @@ class Handler(BaseHTTPRequestHandler):
         if not c: return self._datei(os.path.join(WEB, 'fehlt.svg'), STATISCH['.svg'], cache=False)
         self._datei(c, 'image/jpeg', cache=False)
 
+    def _abspielbar(self, did):
+        """Browsertaugliche Fassung eines Videos (umgewandelt mit ffmpeg, im Cache). Ist sie noch nicht fertig,
+        wird die laufende Umwandlung mitgelesen – so startet das Video nach wenigen Sekunden."""
+        global letzte_nutzung
+        if umwandeln.fertig(did): return self._datei(umwandeln.ziel_pfad(did), 'video/mp4', cache=False)
+        if not umwandeln.ffmpeg(): return self._fehler(404, 'ffmpeg ist nicht installiert')
+        con = db.verbinden()
+        try: r, pfad = self._hole(con, did)
+        finally: con.close()
+        if not pfad or r['typ'] != 'video': return self._fehler(404, 'Datei nicht gefunden')
+        umwandeln.starten(did, pfad, r['dauer'] if (r['dauer'] or 0) > 0 else 0)
+        self.send_response(200)
+        self.send_header('Content-Type', 'video/mp4'); self.send_header('Cache-Control', 'no-store')
+        self.send_header('Connection', 'close'); self.end_headers()
+        self.close_connection = True
+        def aktiv():
+            global letzte_nutzung
+            letzte_nutzung = time.time()
+        try: umwandeln.mitlesen(did, self.wfile.write, aktiv)
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, OSError): pass
+
     def _medien(self, art, did):
         con = db.verbinden()
         try:
@@ -369,7 +392,10 @@ class Handler(BaseHTTPRequestHandler):
                 pk = con.execute('SELECT COUNT(*) FROM papierkorb').fetchone()[0]
                 return self._json({'index': index.zustand, 'hash': index.hash_zustand, 'anzahl': n, 'lokal': self._lokal(),
                                    'loeschen': self.loeschen_erlaubt, 'papierkorb': pk,
-                                   'eingang': eingang.anzahl(con), 'iphone': eingang.iphone_zustand})
+                                   'eingang': eingang.anzahl(con), 'iphone': eingang.iphone_zustand,
+                                   'ffmpeg': bool(umwandeln.ffmpeg())})
+            m = re.fullmatch(r'video/(\d+)', was)   # Stand der Umwandlung eines Videos fürs Abspielen im Browser
+            if m: return self._json(umwandeln.stand(int(m[1])))
             if was == 'eingang':
                 e = db.einstellungen()
                 return self._json({'dateien': eingang.liste(con), 'iphone': eingang.iphone_zustand,

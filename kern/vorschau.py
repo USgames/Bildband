@@ -72,6 +72,9 @@ def cache_entfernen(did, arten=('vorschau', 'anzeige', 'daumenkino')):
     for art in arten:
         try: os.remove(_cache_pfad(art, did))
         except OSError: pass
+    if 'vorschau' in arten:            # auch die fürs Abspielen umgewandelte Fassung eines Videos
+        from . import umwandeln
+        umwandeln.entfernen(did)
 
 def video_dauer(pfad):
     """Länge eines Videos in Sekunden oder None."""
