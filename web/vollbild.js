@@ -121,15 +121,64 @@ function originalUmschalten(e) {
   mitte();
 }
 
+// Videoformate, die kein Browser abspielt (alte Kameras, Fernsehaufnahmen …)
+const NICHT_IM_BROWSER = /\.(avi|mpe?g|mpe|wmv|asf|3gp|3g2|flv|f4v|mts|m2ts|ts|vob|divx|xvid|rm|rmvb|dv)$/i;
+const HINWEISE = {
+  format: (e) => `Videos im Format ${e} kann der Browser nicht abspielen.`,
+  fehler: () => 'Dieses Video kann der Browser nicht abspielen (Format oder Codec wird nicht unterstützt).',
+  bild: () => 'Der Browser spielt bei diesem Video nur den Ton – das Bildformat (z. B. HEVC vom iPhone) kann er hier nicht darstellen.',
+  langsam: () => 'Das Video lädt nicht?',
+};
+
+// Hinweis mit Ausweg: am PC im eigenen Videoplayer öffnen, sonst herunterladen.
+// Bei „langsam“/„bild“ bleibt das Video stehen und der Hinweis erscheint nur als Leiste darüber.
+function videoHinweis(d, art, video = null) {
+  if (buehne.querySelector('.vb-video-hinweis')) return;
+  const box = document.createElement('div');
+  box.className = 'vb-video-hinweis' + (video ? ' leiste' : '');
+  const p = document.createElement('p');
+  p.textContent = HINWEISE[art]((d.n.match(/\.[^.]+$/) || [''])[0].slice(1).toUpperCase());
+  box.append(p);
+  const knoepfe = document.createElement('div'); knoepfe.className = 'knoepfe';
+  if (zustand.lokal) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'knopf';
+    b.textContent = '▶ Im Videoplayer des PCs öffnen';
+    b.addEventListener('click', async () => {
+      if (video) video.pause();
+      try {
+        const r = await fetch('/api/abspielen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: d.id }) });
+        if (!r.ok) throw new Error((await r.json().catch(() => ({}))).fehler || r.statusText);
+        b.textContent = '✓ Wird im Videoplayer geöffnet';
+      } catch (e) { alert(e.message); }
+    });
+    knoepfe.append(b);
+  }
+  const a = document.createElement('a'); a.className = 'knopf'; a.href = `/original/${d.id}`; a.download = d.n;
+  a.textContent = '⭳ Herunterladen'; knoepfe.append(a);
+  box.append(knoepfe);
+  if (!video) {   // nicht abspielbar: Vorschaubild zeigen, darüber der Hinweis
+    const img = document.createElement('img'); img.src = `/vorschau/${d.id}`; img.alt = d.n; img.className = 'vb-video-standbild';
+    buehne.replaceChildren(img);
+  }
+  buehne.append(box);
+}
+
 function zeige() {
   const d = liste[pos];
   original = false; buehne.classList.remove('original');
   buehne.replaceChildren();
   if (d.t === 'video') {
-    const v = document.createElement('video');
-    v.src = `/original/${d.id}`; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'metadata';
-    v.poster = `/vorschau/${d.id}`;
-    buehne.append(v);
+    if (NICHT_IM_BROWSER.test(d.n)) { videoHinweis(d, 'format'); }
+    else {
+      const v = document.createElement('video');
+      v.src = `/original/${d.id}`; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'metadata';
+      v.poster = `/vorschau/${d.id}`;
+      buehne.append(v);
+      // Kann der Browser es doch nicht (z. B. HEVC ohne Decoder): Hinweis statt endlosem Laden
+      v.addEventListener('error', () => { if (v.isConnected) videoHinweis(d, 'fehler'); });
+      v.addEventListener('loadedmetadata', () => { if (v.isConnected && !v.videoWidth && v.duration > 0) videoHinweis(d, 'bild', v); });
+      setTimeout(() => { if (v.isConnected && v.readyState < 2 && !v.error) videoHinweis(d, 'langsam', v); }, 12000);
+    }
   } else {
     const img = document.createElement('img');
     img.alt = d.n; img.src = `/anzeige/${d.id}`; img.draggable = false;
@@ -231,7 +280,7 @@ buehne.addEventListener('pointerup', (e) => {
   if (!start) return;
   const dx = e.clientX - start.x, dy = e.clientY - start.y; start = null;
   const klick = Math.abs(dx) < 8 && Math.abs(dy) < 8;
-  if (klick) { if (e.target.tagName === 'IMG') originalUmschalten(e); return; }
+  if (klick) { if (e.target.tagName === 'IMG' && !e.target.classList.contains('vb-video-standbild')) originalUmschalten(e); return; }
   if (original) return;
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) blaettern(dx < 0 ? 1 : -1);
   else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) schliessen();
