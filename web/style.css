@@ -291,6 +291,7 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .groessen-schalter { display: inline-flex; gap: 0; border: 1px solid var(--linie); border-radius: 999px; overflow: hidden; flex: none; }
 .groessen-schalter .knopf { border: 0; border-radius: 0; background: var(--flaeche); padding: 0 12px; }
 .groessen-schalter .knopf + .knopf { border-left: 1px solid var(--linie); }
+.auswaehlen-knopf.aktiv { border-color: var(--akzent); color: var(--akzent); }
 .groessen-schalter .knopf[aria-pressed="true"] { background: var(--akzent); color: #1a1a1a; font-weight: 600; }
 .kachel-gross .raster { --kachel: 220px; }
 .kachel-riesig .raster { --kachel: 340px; }

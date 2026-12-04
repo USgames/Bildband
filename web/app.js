@@ -121,11 +121,18 @@ function auswahlStarten(aktion, { mitTags = false } = {}) {
   auswahlTags.hidden = auswahlFav.hidden = !mitTags;
   auswahlVerschieben.hidden = !(mitTags && zustand.loeschenErlaubt);
   document.body.classList.add('waehlen'); auswahlLeiste.hidden = false; auswahlZaehlen();
+  document.querySelectorAll('.auswaehlen-knopf').forEach(auswaehlenKnopfSetzen);
 }
 function auswahlBeenden() {
   auswahl.aktiv = false; auswahl.ids.clear();
   document.body.classList.remove('waehlen'); auswahlLeiste.hidden = true;
   document.querySelectorAll('.kachel.gewaehlt').forEach((k) => k.classList.remove('gewaehlt'));
+  document.querySelectorAll('.auswaehlen-knopf').forEach(auswaehlenKnopfSetzen);
+}
+function auswaehlenKnopfSetzen(k) {
+  k.textContent = auswahl.aktiv ? 'Auswahl beenden' : 'Auswählen';
+  k.setAttribute('aria-pressed', auswahl.aktiv);
+  k.classList.toggle('aktiv', auswahl.aktiv);
 }
 // Alle Kacheln der aktuellen Ansicht (mit data-id); „Alle“ wählt sie aus, sind schon alle gewählt, heißt der Knopf „Keine“
 const auswahlAlle = document.getElementById('auswahl-alle');
@@ -194,8 +201,11 @@ auswahlFav.addEventListener('click', async () => {
 });
 
 function auswaehlenKnopf() {
-  return el('button', { class: 'knopf klein', type: 'button', text: 'Auswählen',
-    onclick: () => auswahlStarten(zustand.loeschenErlaubt ? loeschAktion : null, { mitTags: true }) });
+  // Umschalter: erneutes Antippen beendet die Auswahl wieder (Kreise verschwinden)
+  const k = el('button', { class: 'knopf klein auswaehlen-knopf', type: 'button',
+    onclick: () => auswahl.aktiv ? auswahlBeenden() : auswahlStarten(zustand.loeschenErlaubt ? loeschAktion : null, { mitTags: true }) });
+  auswaehlenKnopfSetzen(k);
+  return k;
 }
 
 // ---------- Kachel mit Video-Vorschau (Daumenkino) ----------
