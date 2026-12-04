@@ -32,6 +32,8 @@ CREATE TABLE IF NOT EXISTS tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQ
 CREATE TABLE IF NOT EXISTS datei_tags (hash TEXT NOT NULL, tag_id INTEGER NOT NULL, PRIMARY KEY (hash, tag_id));
 CREATE INDEX IF NOT EXISTS i_datei_tags_tag ON datei_tags(tag_id);
 CREATE TABLE IF NOT EXISTS favoriten (hash TEXT PRIMARY KEY);
+-- Ordnernamen, deren Tag der Nutzer gelöscht hat: werden nicht wieder automatisch vergeben (Kleinschreibung)
+CREATE TABLE IF NOT EXISTS ordner_tag_aus (name TEXT PRIMARY KEY);
 -- alle Ordner des Albums, auch leere (z. B. frisch angelegte)
 CREATE TABLE IF NOT EXISTS verzeichnisse (rel TEXT PRIMARY KEY);
 -- Papierkorb: in _Archiv\\Papierkorb verschobene Dateien, mit allem, was zum Wiederherstellen nötig ist
@@ -75,6 +77,11 @@ def verbinden():
     spalten_ib = {r['name'] for r in con.execute('PRAGMA table_info(iphone_bekannt)')}
     for sp in ('hash', 'ordner', 'name', 'groesse', 'geloescht_am'):   # ab M5: zum sicheren Löschen auf dem iPhone
         if sp not in spalten_ib: con.execute(f'ALTER TABLE iphone_bekannt ADD COLUMN {sp}')
+    # Ordnernamen als Tags: quelle='ordner' = automatisch über den Ordner (folgt der Datei), NULL = von Hand; tags.auto=1 = nur für Ordner angelegt
+    if 'quelle' not in {r['name'] for r in con.execute('PRAGMA table_info(datei_tags)')}:
+        con.execute('ALTER TABLE datei_tags ADD COLUMN quelle TEXT')
+    if 'auto' not in {r['name'] for r in con.execute('PRAGMA table_info(tags)')}:
+        con.execute('ALTER TABLE tags ADD COLUMN auto INTEGER DEFAULT 0')
     con.execute('CREATE INDEX IF NOT EXISTS i_hash ON dateien(hash)')
     con.execute('CREATE INDEX IF NOT EXISTS i_weitere_hash ON weitere(hash)')
     return con

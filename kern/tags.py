@@ -18,13 +18,15 @@ def liste(con):
     """Alle Tags mit Anzahl der Album-Dateien, alphabetisch."""
     return [dict(r) for r in con.execute('''
         SELECT t.id, t.name, t.farbe,
-               (SELECT COUNT(*) FROM dateien d JOIN datei_tags dt ON dt.hash = d.hash WHERE dt.tag_id = t.id) AS anzahl
+               (SELECT COUNT(*) FROM dateien d JOIN datei_tags dt ON dt.hash = d.hash WHERE dt.tag_id = t.id) AS anzahl,
+               (t.auto = 1 OR EXISTS(SELECT 1 FROM datei_tags dt WHERE dt.tag_id = t.id AND dt.quelle = 'ordner')) AS ordner
         FROM tags t ORDER BY t.name COLLATE NOCASE''')]
 
 def anlegen(con, name, farbe=None):
     name = _name(name)
     alt = con.execute('SELECT id FROM tags WHERE name=?', (name,)).fetchone()
     if alt: return alt['id']                       # gibt es schon (Groß/klein egal): einfach diesen nehmen
+    with con: con.execute('DELETE FROM ordner_tag_aus WHERE name=?', (name.lower(),))   # bewusst neu angelegt: Sperre aufheben
     if not farbe:
         n = con.execute('SELECT COUNT(*) FROM tags').fetchone()[0]
         farbe = FARBEN[n % len(FARBEN)]
@@ -38,12 +40,21 @@ def aendern(con, tid, name=None, farbe=None):
             name = _name(name)
             anderer = con.execute('SELECT id FROM tags WHERE name=? AND id<>?', (name, tid)).fetchone()
             if anderer: raise TagFehler(f'Einen Tag „{name}“ gibt es schon.')
-            con.execute('UPDATE tags SET name=? WHERE id=?', (name, tid))
+            alt = con.execute('SELECT name FROM tags WHERE id=?', (tid,)).fetchone()['name']
+            if alt.lower() != name.lower() and con.execute("SELECT 1 FROM datei_tags WHERE tag_id=? AND quelle='ordner' LIMIT 1", (tid,)).fetchone():
+                # Ordner-Tag umbenannt: die Bilder behalten ihn (jetzt als eigener Tag), der Ordnername kommt nicht von selbst zurück
+                con.execute('UPDATE datei_tags SET quelle=NULL WHERE tag_id=?', (tid,))
+                con.execute('INSERT OR IGNORE INTO ordner_tag_aus VALUES(?)', (' '.join(alt.split()).lower(),))
+            con.execute('UPDATE tags SET name=?, auto=0 WHERE id=?', (name, tid))   # umbenannt: gehört jetzt dem Nutzer
         if farbe: con.execute('UPDATE tags SET farbe=? WHERE id=?', (farbe, tid))
 
 def loeschen(con, tid):
-    """Tag entfernen (die Bilder bleiben unberührt, nur die Zuordnung verschwindet)."""
+    """Tag entfernen (die Bilder bleiben unberührt, nur die Zuordnung verschwindet – bei allen Bildern).
+    War es ein Ordnername, wird er gesperrt und nicht wieder automatisch vergeben."""
     with con:
+        t = con.execute('SELECT name, auto FROM tags WHERE id=?', (tid,)).fetchone()
+        ordner = t and (t['auto'] or con.execute("SELECT 1 FROM datei_tags WHERE tag_id=? AND quelle='ordner' LIMIT 1", (tid,)).fetchone())
+        if ordner: con.execute('INSERT OR IGNORE INTO ordner_tag_aus VALUES(?)', (' '.join(t['name'].split()).lower(),))
         n = con.execute('SELECT COUNT(*) FROM datei_tags WHERE tag_id=?', (tid,)).fetchone()[0]
         con.execute('DELETE FROM datei_tags WHERE tag_id=?', (tid,))
         con.execute('DELETE FROM tags WHERE id=?', (tid,))
@@ -69,7 +80,9 @@ def zuweisen(con, album, ids, tag_ids, hinzu=True):
     with con:
         for h in hs:
             for t in tag_ids:
-                if hinzu: con.execute('INSERT OR IGNORE INTO datei_tags VALUES(?,?)', (h, t))
+                # von Hand vergeben: gilt dauerhaft, auch wenn der Tag vorher nur über den Ordner kam
+                if hinzu: con.execute('INSERT INTO datei_tags(hash, tag_id, quelle) VALUES(?,?,NULL) '
+                                      'ON CONFLICT(hash, tag_id) DO UPDATE SET quelle=NULL', (h, t))
                 else: con.execute('DELETE FROM datei_tags WHERE hash=? AND tag_id=?', (h, t))
     return len(hs)
 
@@ -110,11 +123,64 @@ def ordner_tags(con, ordner_pfade):
     for ordner, n in con.execute('SELECT ordner, COUNT(*) FROM dateien GROUP BY ordner'):
         if ordner not in vorhanden: continue
         for teil in {nfc(t) for t in ordner.split('\\')}: zaehl[teil] = zaehl.get(teil, 0) + n
-    # Nur Namen als Bezeichner: keine Ordner mit Datums-/Monatskennung vorne („2004“, „2010-07“, „2023-08 Urlaub“,
-    # „03.04.2014“, „11.2026“, „10.05.2016 Spielplatz“) und keine reinen Zahlen
-    DATUM = re.compile(r'\s*((19|20)\d\d(?!\d)|\d{1,2}\.(\d{1,2}\.)?(19|20)\d\d(?!\d))')
-    def bezeichner(n): return bool(n.strip()) and not DATUM.match(n) and not n.strip().isdigit()
-    return sorted(({'name': k, 'anzahl': v} for k, v in zaehl.items() if bezeichner(k)), key=lambda t: t['name'].lower())
+    return sorted(({'name': k, 'anzahl': v} for k, v in zaehl.items() if ist_bezeichner(k)), key=lambda t: t['name'].lower())
+
+# Nur Namen als Bezeichner: keine Ordner mit Datums-/Monatskennung vorne („2004“, „2010-07“, „2023-08 Urlaub“,
+# „03.04.2014“, „11.2026“, „10.05.2016 Spielplatz“) und keine reinen Zahlen
+_DATUM = re.compile(r'\s*((19|20)\d\d(?!\d)|\d{1,2}\.(\d{1,2}\.)?(19|20)\d\d(?!\d))')
+def ist_bezeichner(n):
+    n = (n or '').strip()
+    return (bool(n) and not _DATUM.match(n) and not n.isdigit() and any(c.isalpha() for c in n) and len(n) <= 60
+            and not re.fullmatch(r'(?i)ohne[ _-]*datum', n))   # Platzhalter für fehlendes Datum ist kein Begriff
+
+# ---------- Ordnernamen als echte Tags ----------
+# Jede Datei bekommt die sprechenden Namen aller Ordner ihres Pfads als Tag (Fahrzeuge\Autos\Alfa Spider → 3 Tags).
+# Diese Zuordnungen sind als quelle='ordner' markiert und folgen dem Ordner: wird eine Datei verschoben, wechseln sie mit.
+# Von Hand vergebene Tags (quelle NULL) bleiben immer. Ein Tag, der nur für Ordner angelegt wurde (tags.auto=1),
+# verschwindet wieder, wenn kein Bild mehr in so einem Ordner liegt.
+_abgleich_sperre = __import__('threading').Lock()
+
+def ordner_tags_abgleichen(con=None):
+    """Ordner-Tags aller Dateien auf den aktuellen Stand bringen. Liefert (hinzugefügt, entfernt)."""
+    eigene = con is None
+    if eigene: con = db.verbinden()
+    try:
+        with _abgleich_sperre:
+            nfc = lambda s: unicodedata.normalize('NFC', s)
+            gesperrt = {r[0] for r in con.execute('SELECT name FROM ordner_tag_aus')}   # vom Nutzer gelöschte Ordner-Tags
+            namen_je_ordner = {}
+            soll = set()                       # (hash, name in Kleinschreibung)
+            anzeige = {}                       # Kleinschreibung → Name wie im Ordner
+            for ordner, h in con.execute('SELECT ordner, hash FROM dateien WHERE hash IS NOT NULL'):
+                namen = namen_je_ordner.get(ordner)
+                if namen is None:
+                    namen = set()
+                    for teil in ordner.split('\\') if ordner else []:
+                        teil = ' '.join(nfc(teil).split())
+                        if ist_bezeichner(teil) and teil.lower() not in gesperrt:
+                            namen.add(teil.lower()); anzeige.setdefault(teil.lower(), teil)
+                    namen_je_ordner[ordner] = namen
+                for n in namen: soll.add((h, n))
+            with con:
+                ids = {r['name'].lower(): r['id'] for r in con.execute('SELECT id, name FROM tags')}
+                n_tags = len(ids)
+                for klein, name in anzeige.items():
+                    if klein not in ids:       # neuer Ordnername: Tag anlegen (automatisch, Farbe reihum)
+                        ids[klein] = con.execute('INSERT INTO tags(name, farbe, auto) VALUES(?,?,1)',
+                                                 (name, FARBEN[n_tags % len(FARBEN)])).lastrowid
+                        n_tags += 1
+                soll_ids = {(h, ids[n]) for h, n in soll}
+                alle = con.execute('SELECT hash, tag_id, quelle FROM datei_tags').fetchall()
+                ist = {(r[0], r[1]) for r in alle if r[2] == 'ordner'}
+                weg = ist - soll_ids
+                neu = soll_ids - {(r[0], r[1]) for r in alle}   # schon von Hand vergeben → bleibt wie es ist
+                con.executemany("DELETE FROM datei_tags WHERE hash=? AND tag_id=? AND quelle='ordner'", list(weg))
+                con.executemany("INSERT OR IGNORE INTO datei_tags(hash, tag_id, quelle) VALUES(?,?,'ordner')", list(neu))
+                # nur für Ordner angelegte Tags ohne Bilder wieder entfernen
+                con.execute('DELETE FROM tags WHERE auto=1 AND NOT EXISTS (SELECT 1 FROM datei_tags dt WHERE dt.tag_id=tags.id)')
+            return len(neu), len(weg)
+    finally:
+        if eigene: con.close()
 
 def dateien_mit(con, tag_ids, nur_favoriten=False, ordner_namen=()):
     """Album-Dateien, die ALLE angegebenen Tags haben (über alle Ordner hinweg), zeitlich sortiert.
@@ -136,6 +202,6 @@ def favoriten_hashes(con):
 def uebertragen(con, alt, neu):
     """Inhalt einer Datei hat sich geändert (z. B. gedreht): Tags und Favorit vom alten auf den neuen Hash übertragen."""
     if not alt or not neu or alt == neu: return
-    con.execute('INSERT OR IGNORE INTO datei_tags(hash, tag_id) SELECT ?, tag_id FROM datei_tags WHERE hash=?', (neu, alt))
+    con.execute('INSERT OR IGNORE INTO datei_tags(hash, tag_id, quelle) SELECT ?, tag_id, quelle FROM datei_tags WHERE hash=?', (neu, alt))
     if con.execute('SELECT 1 FROM favoriten WHERE hash=?', (alt,)).fetchone():
         con.execute('INSERT OR IGNORE INTO favoriten VALUES(?)', (neu,))
