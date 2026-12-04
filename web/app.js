@@ -567,6 +567,8 @@ async function zeigePapierkorb() {
 // Adresse: #/tags = Übersicht, #/tags/3+7 = Dateien mit Tag 3 UND 7, „fav“ steht für Favoriten
 const tagHref = (sel) => '#/tags' + (sel.length ? '/' + sel.join('+') : '');
 let tagSuchtext = '';   // Suchtext der Tag-Wolke bleibt beim Antippen eines Tags erhalten
+// Reiter „Tags“ oben angetippt: Suche leeren, damit wieder alle Tags zu sehen sind
+document.querySelector('.reiter a[data-reiter="tags"]')?.addEventListener('click', () => { tagSuchtext = ''; });
 
 async function tagAktion(was, daten) {
   try { return await postJson('/api/tags/' + was, daten); }
@@ -587,7 +589,7 @@ async function zeigeTags(auswahlText) {
   const nurFav = sel.includes('fav');
   const tagIds = sel.filter((s) => /^\d+$/.test(s)).map(Number);
   const ordnerNamen = sel.filter((s) => s.startsWith('o:')).map((s) => s.slice(2));
-  const [tags, ordnerTags] = await Promise.all([alleTags(), holeJson('/api/ordnertags').catch(() => [])]);
+  const tags = await alleTags();   // enthält auch die Ordnernamen (vom Server automatisch als Tags vergeben)
   const umschalten = (s) => tagHref((sel.includes(s) ? sel.filter((x) => x !== s) : [...sel, s]).map(encodeURIComponent));
   const neuerTag = el('button', { class: 'knopf klein', type: 'button', text: '＋ Neuer Tag', onclick: async () => {
     const name = prompt('Name des neuen Tags (z. B. „Auto“):');
@@ -605,22 +607,13 @@ async function zeigeTags(auswahlText) {
     if (tagIds.includes(t.id)) { c.classList.add('gewaehlt'); c.setAttribute('aria-pressed', 'true'); }
     return c;
   });
-  // Ordnernamen als Tags (immer aktuell von der Platte): ohne Suche nur die größten, über die Suche alle
-  const OHNE_SUCHE = 120;
-  const omax = Math.max(1, ...ordnerTags.map((t) => t.anzahl || 0));
-  const groesste = new Set(ordnerTags.slice().sort((a, b) => b.anzahl - a.anzahl).slice(0, OHNE_SUCHE).map((t) => t.name));
-  ordnerTags.sort((a, b) => a.name.localeCompare(b.name, 'de'));   // Server liefert nur Namen ohne Jahres-/Monatskennung
-  const ordnerChips = ordnerTags.map((t) => {
-    const c = tagChip({ name: '📁 ' + t.name, farbe: '#8fa3b8' }, { href: umschalten('o:' + t.name), anzahl: t.anzahl });
-    c.classList.add('ordner-tag');
-    c.style.setProperty('--wolke', (0.85 + 0.6 * Math.log1p(t.anzahl || 0) / Math.log1p(omax)).toFixed(2) + 'rem');
-    c.dataset.name = t.name.toLowerCase();
-    if (!groesste.has(t.name)) c.dataset.selten = '1';
-    if (ordnerNamen.includes(t.name)) { c.classList.add('gewaehlt'); c.setAttribute('aria-pressed', 'true'); }
+  // Ältere Adressen mit Ordner-Filter („o:Name“): als gewählter Chip zeigen, damit man ihn wieder abwählen kann
+  const ordnerChips = ordnerNamen.map((n) => {
+    const c = tagChip({ name: '📁 ' + n, farbe: '#8fa3b8' }, { href: umschalten('o:' + n) });
+    c.classList.add('ordner-tag', 'gewaehlt'); c.setAttribute('aria-pressed', 'true'); c.dataset.name = n.toLowerCase();
     return c;
   });
   const alleChips = [...chips, ...ordnerChips];
-  const ordnerMehr = el('p', { class: 'hinweis klein' });
   const keinTreffer = el('p', { class: 'hinweis klein', hidden: true, text: 'Kein Tag passt zur Suche.' });
   const suche = el('input', { type: 'search', class: 'tag-suche', placeholder: 'Tag suchen …', 'aria-label': 'Tag suchen', enterkeyhint: 'go', value: tagSuchtext });
   const filtern = () => {
@@ -628,13 +621,8 @@ async function zeigeTags(auswahlText) {
     const s = suche.value.trim().toLowerCase();
     for (const c of alleChips) {
       const gewaehlt = c.classList.contains('gewaehlt');   // gewählte bleiben immer sichtbar
-      // Mit Auswahl: Ordner nur über die Suche, damit die Bilder oben bleiben
-      const ordnerZu = c.classList.contains('ordner-tag') && sel.length;
-      c.hidden = !gewaehlt && (s ? !c.dataset.name.includes(s) : ordnerZu || c.dataset.selten === '1');
+      c.hidden = !gewaehlt && !!s && !c.dataset.name.includes(s);
     }
-    ordnerMehr.textContent = sel.length ? `${ordnerChips.length} Ordnernamen – über die Suche oben findest du sie.`
-      : ordnerChips.length > OHNE_SUCHE ? `Die ${OHNE_SUCHE} größten von ${ordnerChips.length} Ordnern – alle findest du über die Suche oben.` : '';
-    ordnerMehr.hidden = !!s || !ordnerMehr.textContent;
     keinTreffer.hidden = !s || alleChips.some((c) => !c.hidden && !c.classList.contains('gewaehlt'));
   };
   suche.addEventListener('input', filtern);
@@ -648,10 +636,7 @@ async function zeigeTags(auswahlText) {
     suche,
     el('div', { class: 'tag-filter tag-wolke', role: 'group', 'aria-label': 'Nach Tags filtern' },
       el('a', { class: 'tag-chip fav' + (nurFav ? ' gewaehlt' : ''), href: umschalten('fav'), 'aria-pressed': nurFav }, '♥ Favoriten'),
-      ...chips),
-    ordnerChips.length ? el('h2', { class: 'abschnitt', text: 'Ordner' }) : null,
-    ordnerChips.length ? el('div', { class: 'tag-filter tag-wolke', role: 'group', 'aria-label': 'Nach Ordnernamen filtern' }, ...ordnerChips) : null,
-    ordnerMehr,
+      ...chips, ...ordnerChips),
     keinTreffer);
   filtern();
   if (tagSuchtext) setTimeout(() => { suche.focus(); suche.setSelectionRange(suche.value.length, suche.value.length); });
@@ -660,7 +645,7 @@ async function zeigeTags(auswahlText) {
     setzePfad([{ name: 'Tags' }]);
     inhalt.replaceChildren(titel('Tags', null, neuerTag),
       el('p', { class: 'hinweis klein', text: tags.length
-        ? 'Tippe auf einen Tag, um alle Bilder damit zu sehen – egal in welchem Ordner. Weitere Tags antippen grenzt ein (Bilder, die alle gewählten Tags haben). Ordnernamen wirken wie Tags: „📁 Bremen“ zeigt alles aus Ordnern namens Bremen samt Unterordnern.'
+        ? 'Tippe auf einen Tag, um alle Bilder damit zu sehen – egal in welchem Ordner. Weitere Tags antippen grenzt ein (Bilder, die alle gewählten Tags haben). Ordnernamen sind automatisch Tags: Jedes Bild trägt die Namen seiner Ordner (ohne Jahres- und Datumsordner) – „Autos“ zeigt also alles aus Ordnern namens Autos samt Unterordnern.'
         : 'Noch keine Tags. Lege einen an, oder öffne ein Bild und tippe auf 🏷. In Ordnern und der Zeitleiste kannst du mit „Auswählen“ viele Bilder auf einmal taggen.' }),
       leiste);
     return;
@@ -676,7 +661,13 @@ async function zeigeTags(auswahlText) {
     if (t) {
       const knopf = (text, aktion, gefahr) => el('button', { type: 'button', class: 'menue-eintrag' + (gefahr ? ' gefahr' : ''), text,
         onclick: (e) => { e.target.closest('details').open = false; aktion(); } });
-      verwalten = el('details', { class: 'menue' }, el('summary', { class: 'knopf klein', text: 'Tag …' }),
+      const tagLoeschen = async () => {
+        if (!confirm(`Tag „${t.name}“ löschen?\n\nDer Tag wird bei allen Bildern entfernt (${anzahlText(t.anzahl)}). Die Bilder selbst bleiben unverändert.`
+          + (t.ordner ? `\n\nDer Tag stammt von einem Ordnernamen – er wird danach nicht mehr automatisch vergeben. (Wer ihn später wieder will, legt ihn über „Neuer Tag“ neu an.)` : ''))) return;
+        if (await tagAktion('loeschen', { id: t.id })) { meldung(`Tag „${t.name}“ gelöscht.`); location.hash = '#/tags'; }
+      };
+      const loeschKnopf = el('button', { type: 'button', class: 'knopf klein gefahr', text: '🗑 Tag löschen', onclick: tagLoeschen });
+      verwalten = el('span', { class: 'titel-knoepfe' }, loeschKnopf, el('details', { class: 'menue' }, el('summary', { class: 'knopf klein', text: 'Tag …' }),
         el('div', { class: 'menue-liste' },
           knopf('Umbenennen', async () => {
             const name = prompt('Neuer Name für den Tag:', t.name);
@@ -684,10 +675,7 @@ async function zeigeTags(auswahlText) {
             if (await tagAktion('aendern', { id: t.id, name })) { meldung('Tag umbenannt.'); neuLaden(); }
           }),
           knopf('Farbe ändern …', () => farbeWaehlen(t)),
-          knopf('Tag löschen', async () => {
-            if (!confirm(`Tag „${t.name}“ löschen?\n\nDie Bilder selbst bleiben unverändert – nur die Zuordnung zu diesem Tag (${anzahlText(t.anzahl)}) verschwindet.`)) return;
-            if (await tagAktion('loeschen', { id: t.id })) { meldung(`Tag „${t.name}“ gelöscht.`); location.hash = '#/tags'; }
-          }, true)));
+          knopf('Tag löschen', tagLoeschen, true))));
     }
   }
   inhalt.replaceChildren(titel(namen.join(' + '), dateien.length, dateien.length ? groessenSchalter() : null,
