@@ -679,13 +679,28 @@ async function zeigeTags(auswahlText) {
     if (t) {
       const knopf = (text, aktion, gefahr) => el('button', { type: 'button', class: 'menue-eintrag' + (gefahr ? ' gefahr' : ''), text,
         onclick: (e) => { e.target.closest('details').open = false; aktion(); } });
-      verwalten = el('span', { class: 'titel-knoepfe' }, loeschKnopf, el('details', { class: 'menue' }, el('summary', { class: 'knopf klein', text: 'Tag …' }),
+      const umbenennen = async () => {
+        const eingabe = prompt(`Neuer Name für den Tag „${t.name}“:`, t.name);
+        const name = (eingabe || '').trim().replace(/\s+/g, ' ');
+        if (!name || name === t.name) return;
+        const vorhanden = tags.find((x) => x.id !== t.id && x.name.toLowerCase() === name.toLowerCase());
+        if (vorhanden) {
+          if (!confirm(`Einen Tag „${vorhanden.name}“ gibt es schon (${anzahlText(vorhanden.anzahl)}).\n\n`
+            + `Beide zusammenführen? Alle Bilder mit „${t.name}“ bekommen dann „${vorhanden.name}“, und „${t.name}“ verschwindet.`)) return;
+          const e = await tagAktion('aendern', { id: t.id, name, zusammenfuehren: true });
+          if (e) { meldung(`„${t.name}“ mit „${vorhanden.name}“ zusammengeführt.`); location.hash = tagHref([String(e.id)]); }
+          return;
+        }
+        if (await tagAktion('aendern', { id: t.id, name })) {
+          meldung(`Tag umbenannt in „${name}“.` + (t.ordner ? ' Die Bilder behalten ihn; der Ordnername wird nicht mehr automatisch als Tag vergeben.' : ''));
+          neuLaden();
+        }
+      };
+      verwalten = el('span', { class: 'titel-knoepfe' },
+        el('button', { type: 'button', class: 'knopf klein', text: '✎ Umbenennen', title: 'Tag umbenennen (vorhandener Name: zusammenführen)', onclick: umbenennen }),
+        loeschKnopf, el('details', { class: 'menue' }, el('summary', { class: 'knopf klein', text: 'Tag …' }),
         el('div', { class: 'menue-liste' },
-          knopf('Umbenennen', async () => {
-            const name = prompt('Neuer Name für den Tag:', t.name);
-            if (name == null || !name.trim() || name.trim() === t.name) return;
-            if (await tagAktion('aendern', { id: t.id, name })) { meldung('Tag umbenannt.'); neuLaden(); }
-          }),
+          knopf('Umbenennen', umbenennen),
           knopf('Farbe ändern …', () => farbeWaehlen(t)),
           knopf('Tag löschen', tagsLoeschen, true))));
     }
