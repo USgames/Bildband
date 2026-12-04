@@ -811,7 +811,7 @@ function importZaehler(n) {
 async function aktualisiereZustand() {
   try {
     const s = await holeJson('/api/status');
-    zustand.loeschenErlaubt = s.loeschen; zustand.papierkorb = s.papierkorb; zustand.lokal = s.lokal; importZaehler(s.eingang);
+    zustand.loeschenErlaubt = s.loeschen; zustand.papierkorb = s.papierkorb; zustand.lokal = s.lokal; zustand.ffmpeg = s.ffmpeg; importZaehler(s.eingang);
   } catch { /* egal */ }
 }
 
@@ -845,7 +845,7 @@ async function pruefeStatus() {
   try {
     const s = await holeJson('/api/status');
     beendenKnopf.hidden = !s.lokal; warLokal = s.lokal;
-    zustand.loeschenErlaubt = s.loeschen; zustand.papierkorb = s.papierkorb; zustand.lokal = s.lokal; importZaehler(s.eingang);
+    zustand.loeschenErlaubt = s.loeschen; zustand.papierkorb = s.papierkorb; zustand.lokal = s.lokal; zustand.ffmpeg = s.ffmpeg; importZaehler(s.eingang);
     if (statusEl.dataset.aus) { delete statusEl.dataset.aus; statusEl.hidden = true; route(); }   // wieder da
     if (s.index.laeuft) {
       indexLief = true; statusEl.hidden = false; statusEl.removeAttribute('title');

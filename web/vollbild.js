@@ -163,22 +163,60 @@ function videoHinweis(d, art, video = null) {
   buehne.append(box);
 }
 
+function neuesVideo(d, src) {
+  const v = document.createElement('video');
+  v.src = src; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'metadata';
+  v.poster = `/vorschau/${d.id}`;
+  buehne.replaceChildren(v);
+  return v;
+}
+
+// Normales Abspielen des Originals. Kann der Browser es doch nicht (z. B. HEVC ohne Decoder): umwandeln, sonst Hinweis.
+function spieleVideo(d) {
+  const v = neuesVideo(d, `/original/${d.id}`);
+  const ausweichen = (art) => { if (!v.isConnected) return; if (zustand.ffmpeg) spieleUmgewandelt(d); else videoHinweis(d, art, art === 'bild' ? v : null); };
+  v.addEventListener('error', () => ausweichen('fehler'));
+  v.addEventListener('loadedmetadata', () => { if (!v.videoWidth && v.duration > 0) ausweichen('bild'); });
+  setTimeout(() => { if (v.isConnected && v.readyState < 2 && !v.error) videoHinweis(d, 'langsam', v); }, 12000);
+}
+
+// Über ffmpeg umgewandelte Fassung abspielen. Beim ersten Mal läuft die Umwandlung noch – das Video startet trotzdem
+// gleich; ist sie fertig, wird an derselben Stelle auf die fertige Datei gewechselt (dann geht auch Spulen).
+async function spieleUmgewandelt(d) {
+  const stand = async () => { try { return await (await fetch(`/api/video/${d.id}`, { cache: 'no-store' })).json(); } catch { return null; } };
+  const s0 = await stand();
+  if (liste[pos] !== d) return;                    // inzwischen weitergeblättert
+  const v = neuesVideo(d, `/abspielbar/${d.id}`);
+  if (s0?.fertig) return;
+  const balken = document.createElement('div'); balken.className = 'vb-umwandeln';
+  balken.textContent = 'Wird für den Browser umgewandelt …';
+  buehne.append(balken);
+  v.addEventListener('error', () => { if (v.isConnected && !v.dataset.wechsel) videoHinweis(d, 'fehler'); });
+  const uhr = setInterval(async () => {
+    if (!v.isConnected) { clearInterval(uhr); return; }
+    const s = await stand();
+    if (!s || !v.isConnected) return;
+    if (s.fehler && s.fehler !== 'abgebrochen') { clearInterval(uhr); balken.remove(); videoHinweis(d, 'fehler', v); return; }
+    if (s.fertig) {
+      clearInterval(uhr); balken.remove();
+      const t = v.currentTime, lief = !v.paused;
+      v.dataset.wechsel = '1';
+      v.addEventListener('loadedmetadata', () => { v.currentTime = t; if (lief) v.play().catch(() => {}); else v.pause(); delete v.dataset.wechsel; }, { once: true });
+      v.src = `/abspielbar/${d.id}?fertig=1`;
+      return;
+    }
+    balken.textContent = `Wird für den Browser umgewandelt … ${s.prozent} % – Spulen geht, sobald das fertig ist.`;
+  }, 1500);
+}
+
 function zeige() {
   const d = liste[pos];
   original = false; buehne.classList.remove('original');
   buehne.replaceChildren();
   if (d.t === 'video') {
-    if (NICHT_IM_BROWSER.test(d.n)) { videoHinweis(d, 'format'); }
-    else {
-      const v = document.createElement('video');
-      v.src = `/original/${d.id}`; v.controls = true; v.autoplay = true; v.playsInline = true; v.preload = 'metadata';
-      v.poster = `/vorschau/${d.id}`;
-      buehne.append(v);
-      // Kann der Browser es doch nicht (z. B. HEVC ohne Decoder): Hinweis statt endlosem Laden
-      v.addEventListener('error', () => { if (v.isConnected) videoHinweis(d, 'fehler'); });
-      v.addEventListener('loadedmetadata', () => { if (v.isConnected && !v.videoWidth && v.duration > 0) videoHinweis(d, 'bild', v); });
-      setTimeout(() => { if (v.isConnected && v.readyState < 2 && !v.error) videoHinweis(d, 'langsam', v); }, 12000);
-    }
+    if (!NICHT_IM_BROWSER.test(d.n)) spieleVideo(d);
+    else if (zustand.ffmpeg) spieleUmgewandelt(d);
+    else videoHinweis(d, 'format');
   } else {
     const img = document.createElement('img');
     img.alt = d.n; img.src = `/anzeige/${d.id}`; img.draggable = false;
