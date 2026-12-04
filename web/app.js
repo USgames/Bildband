@@ -157,7 +157,20 @@ function auswahlUmschalten(k, id) {
 document.getElementById('auswahl-ende').addEventListener('click', auswahlBeenden);
 auswahlAktion.addEventListener('click', async () => {
   const ids = [...auswahl.ids];
-  if (ids.length && await auswahl.aktion.ausfuehren(ids)) { auswahlBeenden(); neuLaden(); }
+  if (!ids.length) return;
+  const erg = await auswahl.aktion.ausfuehren(ids);
+  if (!erg) return;
+  // Alles gelöscht und die Ansicht ist ein einfaches Raster: Kacheln nur herausnehmen, Auswahl bleibt offen (schnell, auch bei sehr großen Listen)
+  const huelle = inhalt.querySelector('.raster-huelle');
+  if (auswahl.aktion === loeschAktion && huelle?.entfernen && !erg.fehler?.length && inhalt.querySelectorAll('.raster-huelle').length === 1) {
+    const rest = huelle.entfernen(ids);
+    const z = inhalt.querySelector('.titelzeile .zahl[data-n]');
+    if (z) { const n = Math.max(0, +z.dataset.n - ids.length); z.dataset.n = n; z.textContent = anzahlText(n); }
+    auswahl.ids.clear(); auswahlZaehlen();
+    if (!rest) { auswahlBeenden(); neuLaden(); }   // nichts mehr übrig: Ansicht normal neu zeigen
+    return;
+  }
+  auswahlBeenden(); neuLaden();
 });
 const loeschAktion = {
   text: 'In den Papierkorb', gefahr: true,
@@ -209,7 +222,7 @@ function kachel(dateien, i, { klick } = {}) {
       if (langGedrueckt) { langGedrueckt = false; return; }
       if (auswahl.aktiv) return auswahlUmschalten(k, d.id);
       if (e.target.closest('.dup')) return dublettenVergleich(d.id, { nachher: neuLaden });   // ⧉ angetippt: Kopien zeigen
-      (klick || (() => oeffneVollbild(dateien, i)))();
+      (klick || (() => oeffneVollbild(dateien, Math.max(0, dateien.indexOf(d)))))();   // Stelle neu suchen: Liste kann geschrumpft sein
     } },
     vorschauBild(d.id, d.n),
     d.t === 'video' ? el('span', { class: 'video', text: '▶ ' + (d.l ? dauerText(d.l) : 'Video') }) : null,
@@ -328,13 +341,24 @@ function raster(dateien, { monatsKoepfe = false } = {}) {
   };
   const beobachter = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) anhaengen(); }, { rootMargin: '1200px' });
   anhaengen();
-  const huelle = el('div', {}, r, fuehler);
+  const huelle = el('div', { class: 'raster-huelle' }, r, fuehler);
   if (pos < dateien.length) beobachter.observe(fuehler);
+  // Gelöschte Dateien an Ort und Stelle herausnehmen – ohne die ganze Ansicht neu aufzubauen (Scrollstand und Auswahl bleiben)
+  huelle.entfernen = (ids) => {
+    const weg = new Set(ids);
+    for (let j = dateien.length - 1; j >= 0; j--) if (weg.has(dateien[j].id)) { dateien.splice(j, 1); if (j < pos) pos--; }
+    for (const k of r.querySelectorAll('.kachel[data-id]')) if (weg.has(+k.dataset.id)) k.remove();
+    for (const m of r.querySelectorAll('.monatskopf')) {   // leer gewordene Monatsüberschriften weg
+      const n = m.nextElementSibling;
+      if (!n || n.classList.contains('monatskopf')) m.remove();
+    }
+    return dateien.length;
+  };
   return huelle;
 }
 
 function titel(text, n, ...knoepfe) {
-  return el('div', { class: 'titelzeile' }, el('h1', { text }), n != null ? el('span', { class: 'zahl', text: anzahlText(n) }) : null,
+  return el('div', { class: 'titelzeile' }, el('h1', { text }), n != null ? el('span', { class: 'zahl', 'data-n': n, text: anzahlText(n) }) : null,
     knoepfe.some(Boolean) ? el('span', { class: 'titel-knoepfe' }, ...knoepfe) : null);
 }
 

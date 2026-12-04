@@ -26,7 +26,7 @@ export function meldung(text, knopf = null) {
 
 const dateienText = (n) => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Datei' : 'Dateien'}`;
 
-/** Fragt nach und verschiebt die Dateien in den Papierkorb. Liefert true, wenn etwas gelöscht wurde. */
+/** Fragt nach und verschiebt die Dateien in den Papierkorb. Liefert das Ergebnis ({ok, fehler, pids}), wenn etwas gelöscht wurde, sonst false. */
 export async function loeschen(ids, beschreibung, { nachfragen = true, nachher = () => {}, archiv = [] } = {}) {
   if (!ids.length && !archiv.length) return false;
   if (!zustand.loeschenErlaubt) { alert('Löschen ist abgeschaltet.'); return false; }
@@ -45,7 +45,7 @@ export async function loeschen(ids, beschreibung, { nachfragen = true, nachher =
       aktion: async () => { await wiederherstellen(erg.pids, { leise: true }); nachher(); },
     });
   }
-  return erg.ok > 0;
+  return erg.ok > 0 ? erg : false;
 }
 
 export async function wiederherstellen(pids, { leise = false } = {}) {
