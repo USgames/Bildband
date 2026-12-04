@@ -191,6 +191,18 @@ class Handler(BaseHTTPRequestHandler):
             print('Bildband wurde über die Oberfläche beendet.', flush=True)
             threading.Thread(target=self.server.shutdown, daemon=True).start()
             return
+        # Video, das der Browser nicht abspielen kann (z. B. AVI, MPG, WMV), im Standard-Videoplayer des PCs öffnen – nur am PC selbst.
+        # Nur lesend; verlangt JSON, damit fremde Webseiten das nicht per einfachem Formular auslösen können.
+        if weg == '/api/abspielen':
+            if not self._lokal(): return self._fehler(403, 'Das geht nur am PC, auf dem Bildband läuft.')
+            if not (self.headers.get('Content-Type') or '').startswith('application/json'): return self._fehler(400, 'ungültige Anfrage')
+            con = db.verbinden()
+            try: r, pfad = self._hole(con, int(daten.get('id', 0)))
+            finally: con.close()
+            if not pfad: return self._fehler(404, 'Datei nicht gefunden')
+            try: os.startfile(pfad)
+            except OSError as e: return self._fehler(500, f'Konnte nicht geöffnet werden: {e}')
+            return self._json({'ok': True})
         if weg.startswith('/api/ordner/'):
             if not self.loeschen_erlaubt: return self._fehler(403, 'Änderungen sind abgeschaltet (Bildband wurde mit --ohne-loeschen gestartet).')
             with _schreib_sperre:
