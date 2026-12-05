@@ -1,5 +1,6 @@
 """Papierkorb – die einzige Stelle, an der Bildband im Album etwas verändert.
-Dateien werden nur verschoben (nach _Archiv\\Papierkorb und zurück), nie endgültig gelöscht."""
+Dateien werden nur verschoben (nach _Archiv\\Papierkorb und zurück). Endgültig gelöscht wird nur über leeren(),
+auf ausdrücklichen Klick mit Rückfrage und nur innerhalb von _Archiv\\Papierkorb."""
 import os, json, time
 from . import db, vorschau
 

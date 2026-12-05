@@ -23,7 +23,7 @@ keine Cloud, keine Werbung und kein Tracking.
 - **Dubletten:** Gleiche Bilder erkennt Bildband am Inhalt (SHA-256), auch wenn sie anders heißen. Die Ansicht zeigt alle Speicherorte und räumt auf Wunsch auf.
 - **Umzugsfest:** Tags und Favoriten hängen am Inhalt der Datei, nicht am Pfad. Verschiebst oder benennst du eine Datei im Explorer um, bleibt alles erhalten.
 - **Änderungen im Explorer:** Bildband liest das Album bei jedem Start neu ein. Hast du bei laufendem Bildband Dateien hineinkopiert, verschoben oder gelöscht, holt **Ordner … → ⟳ Neu einlesen** sie sofort nach. Unveränderte Dateien werden dabei übersprungen.
-- **Papierkorb:** Löschen verschiebt nur in `_Archiv\Papierkorb` im Album-Ordner. Alles lässt sich wiederherstellen, und Bildband löscht nie endgültig.
+- **Papierkorb:** Löschen verschiebt nur in `_Archiv\Papierkorb` im Album-Ordner. Von dort lässt sich alles wiederherstellen. Endgültig gelöscht wird nur mit „Papierkorb leeren“, nach zwei Rückfragen. Die Dateien landen dann nicht im Windows-Papierkorb.
 - **Ordner verwalten:** Ordner lassen sich anlegen, umbenennen, verschieben und in den Papierkorb legen. Auch der Album-Ordner selbst lässt sich umstellen, z. B. nach dem Umzug auf eine neue Platte.
 - **Import:**
   - Neue Bilder kommen per Hochladen (am iPhone über die Fotoauswahl), per Ziehen & Ablegen oder per USB vom iPhone (Windows).
@@ -82,7 +82,7 @@ Weitere Optionen:
 
 - Alles läuft auf deinem PC. Bildband nutzt keine externen Dienste, keine CDNs, kein Tracking und keine Cookies.
 - Bildband schreibt eigene Daten (Index, Vorschaubilder, Tags) nur in den Unterordner `daten\`. Er ist von Git ausgeschlossen.
-- Im Album ändert Bildband nur etwas, wenn du ausdrücklich klickst: Ordner verwalten, in den Papierkorb legen, importieren. Endgültig gelöscht wird nie etwas.
+- Im Album ändert Bildband nur etwas, wenn du ausdrücklich klickst: Ordner verwalten, in den Papierkorb legen, importieren, eine Sicherung zurückspielen. Endgültig gelöscht wird nur, wenn du den Papierkorb leerst, und nur, was darin liegt.
 - Ausgeliefert werden nur Dateien aus dem Index, über ihre ID. Pfade aus Anfragen verwendet Bildband nie direkt.
 - **Hinweis:** Ohne `--nur-pc` ist Bildband für alle Geräte im selben WLAN erreichbar, ohne Passwort. Nutze das nur in einem vertrauenswürdigen Heimnetz. Eine Zugangs-PIN ist geplant.
 
