@@ -61,9 +61,8 @@ keine Cloud, keine Werbung und kein Tracking.
 Hakt der Abruf per USB-Kabel immer wieder, kannst du die Bilder auch zuerst im Explorer vom Smartphone auf den PC kopieren und von dort importieren:
 
 1. **Ordner kopieren:** Kopiere die Ordner vom Smartphone in einen Ordner **außerhalb** des Albums, zum Beispiel `D:\Fotos vom Handy`. Kopierst du sie direkt in den Album-Ordner „Import“, laufen sie nicht durch den Eingang, und Bildband prüft sie nicht auf Doppelte.
-2. **Alle Dateien anzeigen:** Öffne diesen Ordner im Explorer und gib oben rechts im Suchfeld `*` ein. Der Explorer listet dann alle Dateien aus sämtlichen Unterordnern untereinander auf.
-3. **In Bildband übernehmen:** Markiere alle Dateien mit **Strg+A** und ziehe sie auf die Import-Seite von Bildband. Alternativ tippst du auf „Bilder hinzufügen …“ und wählst die Dateien dort aus.
-4. **Importieren:** Wähle die Bilder wie gewohnt im Eingang aus und tippe auf „Importieren …“.
+2. **In Bildband übernehmen:** Öffne diesen Ordner im Explorer, markiere alle Unterordner mit **Strg+A** und ziehe sie auf die Import-Seite von Bildband. Bildband liest alle Bilder und Videos darin ein, auch aus weiteren Unterordnern. Nebendateien wie .AAE übergeht es.
+3. **Importieren:** Wähle die Bilder wie gewohnt im Eingang aus und tippe auf „Importieren …“.
 
 Bilder, die schon im Album liegen, erkennt Bildband an ihrem Inhalt und übernimmt sie nicht doppelt. Auf diesem Weg kann Bildband die Bilder allerdings nicht auf dem Smartphone löschen. Das erledigst du anschließend in der Fotos- bzw. Galerie-App. Dort landen sie zunächst im Papierkorb des Smartphones und lassen sich noch eine Weile wiederherstellen.
 

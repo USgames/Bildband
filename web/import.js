@@ -29,7 +29,25 @@ const heute = (minusTage = 0) => { const d = new Date(Date.now() - minusTage * 8
 
 // ---------- Hochladen (Browser: Datei-Auswahl bzw. Ziehen & Ablegen) ----------
 let hochladenLaeuft = false;
-async function hochladen(liste, fortschritt) {
+// Gleiche Endungen wie kern/index.py (BILD | VIDEO); alles andere (.AAE, Thumbs.db …) wird beim Ablegen still übergangen
+const MEDIEN = /\.(jpe?g|png|gif|bmp|webp|hei[cf]|tiff?|mp4|mov|m4v|avi|mpe?g|wmv|3gp|mkv|webm|mts)$/i;
+const istMedium = (f) => MEDIEN.test(f.name);
+
+// Abgelegten Eintrag (Datei oder Ordner) rekursiv in Dateien auflösen; versteckte Ordner („.xyz“) überspringen
+async function sammle(eintrag, ziel) {
+  if (eintrag.isFile) {
+    ziel.push(await new Promise((ok, fehl) => eintrag.file(ok, fehl)));
+  } else if (eintrag.isDirectory && !eintrag.name.startsWith('.')) {
+    const leser = eintrag.createReader();
+    for (;;) {   // readEntries liefert in Portionen (meist 100), bis eine leere kommt
+      const teil = await new Promise((ok, fehl) => leser.readEntries(ok, fehl));
+      if (!teil.length) break;
+      for (const k of teil) await sammle(k, ziel);
+    }
+  }
+}
+
+async function hochladen(liste, fortschritt, uebergangen = 0) {
   const files = [...liste];
   if (!files.length || hochladenLaeuft) return;
   hochladenLaeuft = true;
@@ -47,7 +65,8 @@ async function hochladen(liste, fortschritt) {
       } catch (e) { fehler.push(`${f.name}: ${e.message}`); }
     }
   } finally { hochladenLaeuft = false; fortschritt(''); }
-  meldung(`${dateien(neu)} im Eingang` + (doppelt ? `, ${zahl(doppelt)} waren schon da` : '') + '.');
+  meldung(`${dateien(neu)} im Eingang` + (doppelt ? `, ${zahl(doppelt)} waren schon da` : '')
+    + (uebergangen ? `, ${zahl(uebergangen)} Nebendatei(en) wie .AAE übergangen` : '') + '.');
   if (fehler.length) alert(`${fehler.length} Datei(en) konnten nicht übertragen werden:\n\n` + fehler.slice(0, 10).join('\n'));
 }
 
@@ -217,7 +236,7 @@ export async function zeigeImport(inhalt, ctx) {
   const hinzu = el('section', { class: 'import-hinzu' },
     el('button', { class: 'knopf haupt', type: 'button', text: '📷 Bilder hinzufügen …', onclick: () => datei.click() }), datei,
     el('p', { class: 'hinweis klein', text: 'Am Smartphone (iPhone oder Android): Bildband im Browser öffnen, hier tippen und in der Fotoauswahl die gewünschten Bilder antippen. ' +
-      'Am PC: Dateien auswählen oder einfach hierher ziehen.' }),
+      'Am PC: Dateien auswählen oder einfach hierher ziehen – auch ganze Ordner samt Unterordnern.' }),
     fortschritt);
 
   const iz = info.iphone;
@@ -301,7 +320,20 @@ export async function zeigeImport(inhalt, ctx) {
   inhalt.ondragleave = (e) => { if (e.target === inhalt) inhalt.classList.remove('ablegen'); };
   inhalt.ondrop = async (e) => {
     e.preventDefault(); inhalt.classList.remove('ablegen');
-    await hochladen(e.dataTransfer.files, (t) => { fortschritt.textContent = t; }); zeigeImport(inhalt, ctx);
+    if (hochladenLaeuft) return;
+    // Einträge sofort greifen (nach dem ersten await ist dataTransfer leer); Ordner werden rekursiv gelesen
+    const eintraege = [...(e.dataTransfer.items || [])].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+    let files;
+    if (eintraege.length) {
+      fortschritt.textContent = 'Ordner werden gelesen …';
+      const gefunden = [];
+      try { for (const en of eintraege) await sammle(en, gefunden); }
+      catch (err) { fortschritt.textContent = ''; alert(`Ordner ließ sich nicht lesen: ${err.message}`); return; }
+      files = gefunden;
+    } else files = [...e.dataTransfer.files];
+    const medien = files.filter(istMedium), weg = files.length - medien.length;
+    if (!medien.length) { fortschritt.textContent = ''; meldung('Keine Bilder oder Videos gefunden.'); return; }
+    await hochladen(medien, (t) => { fortschritt.textContent = t; }, weg); zeigeImport(inhalt, ctx);
   };
 
   const kopf = el('div', { class: 'titelzeile' }, el('h1', { text: 'Import' }),
