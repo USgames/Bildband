@@ -164,6 +164,21 @@ async function iphoneLoeschenStarten(hashes) {
   } catch (e) { alert(e.message); return 0; }
 }
 
+// Kästchen „Nach dem Import auf dem iPhone löschen“ (oben beim USB-Abruf und in der Eingangsleiste; beide teilen den Zustand)
+function loeschenKaestchen(titel) {
+  const box = el('input', { type: 'checkbox', checked: nachImportLoeschen, onchange: () => {
+    if (box.checked && !confirm('Nach dem Import auf dem iPhone löschen?\n\n' +
+      'Gilt für Bilder, die per USB vom iPhone geholt wurden. Gelöscht wird erst, wenn die Kopie im Album per Prüfsumme bestätigt ist.\n\n' +
+      'Achtung: Das Löschen über USB ist endgültig – die Bilder landen auf dem iPhone NICHT in „Zuletzt gelöscht“. ' +
+      'Ist iCloud-Fotos eingeschaltet, verschwinden sie auch aus iCloud und von deinen anderen Geräten.')) box.checked = false;
+    nachImportLoeschen = box.checked;
+    for (const b of document.querySelectorAll('.import-kaestchen input')) b.checked = box.checked;   // beide Kästchen gleich
+    postJson('/api/eingang/einstellung', { iphone_nach_import_loeschen: box.checked })
+      .catch((e) => alert(`Einstellung nicht gespeichert: ${e.message}`));
+  } });
+  return el('label', { class: 'import-kaestchen', title: titel }, box, el('span', { text: 'Nach dem Import auf dem iPhone löschen' }));
+}
+
 // ---------- Die Ansicht ----------
 let iphoneUhr = null;
 let nachImportLoeschen = false;   // Kästchen „Nach dem Import auf dem iPhone löschen“
@@ -210,11 +225,19 @@ export async function zeigeImport(inhalt, ctx) {
         if (!confirm(iphoneWarnung(info.iphone_sicher))) return;
         await iphoneLoeschenStarten(null); zeigeImport(inhalt, ctx);
       } }) : null;
+    const balken = el('progress', { class: 'iphone-balken', max: 100, value: 0, hidden: !iz.laeuft });
+    const prozent = el('span', { class: 'iphone-prozent', hidden: !iz.laeuft });
     if (iz.laeuft) {
       const zeige = (z) => {
         stand.textContent = z.art === 'loeschen'
           ? `Auf dem iPhone löschen … ${zahl(z.fertig)} / ${zahl(z.gesamt)} · ${zahl(z.geloescht)} gelöscht`
           : `${z.schritt}` + (z.gesamt ? ` ${zahl(z.fertig)} / ${zahl(z.gesamt)} · ${zahl(z.neu)} neu im Eingang` : '');
+        // Balken: erst die Suche (Ordner i von n), dann das Holen bzw. Löschen (fertig von gesamt)
+        const m = /Ordner (\d+) von (\d+)/.exec(z.schritt || '');
+        const [a, b, phase] = z.gesamt ? [z.fertig, z.gesamt, z.art === 'loeschen' ? 'Löschen' : 'Holen']
+          : m ? [Number(m[1]) - 1, Number(m[2]), 'Suche'] : [0, 0, 'Suche'];
+        const p = b ? Math.min(100, Math.round(a * 100 / b)) : 0;
+        balken.value = p; prozent.textContent = `${phase}: ${p} %`;
       };
       zeige(iz);
       // Während des Abrufs nur den Stand aktualisieren; neu aufbauen erst, wenn neue Dateien da sind oder der Abruf endet
@@ -236,8 +259,10 @@ export async function zeigeImport(inhalt, ctx) {
     } else {
       stand.textContent = 'iPhone per Kabel anschließen, entsperren und bei Bedarf „Vertrauen“ antippen. Geholt werden nur Aufnahmen, die Bildband noch nicht geholt hat.';
     }
-    hinzu.append(...[zustand.lokal ? el('div', { class: 'import-iphone' }, knopf, el('label', {}, 'Aufnahmen ab ', seit)) : null,
-      aufraeumen ? el('div', { class: 'import-iphone' }, aufraeumen) : null, stand].filter(Boolean));   // append würde null als Text „null“ zeigen
+    hinzu.append(...[zustand.lokal ? el('div', { class: 'import-iphone' }, knopf, el('label', {}, 'Aufnahmen ab ', seit),
+        zustand.loeschenErlaubt ? loeschenKaestchen('Gilt für den nächsten Import von Bildern, die per USB vom iPhone geholt wurden') : null) : null,
+      aufraeumen ? el('div', { class: 'import-iphone' }, aufraeumen) : null,
+      el('div', { class: 'iphone-fortschritt' }, balken, prozent), stand].filter(Boolean));   // append würde null als Text „null“ zeigen
   }
 
   // Ziehen & Ablegen am PC
@@ -309,19 +334,8 @@ export async function zeigeImport(inhalt, ctx) {
 
   // Kästchen „Nach dem Import auf dem iPhone löschen“ – nur, wenn per USB geholte Bilder im Eingang liegen
   const vomIphone = liste.filter((d) => d.i).length;
-  const iphoneKaestchen = vomIphone && zustand.loeschenErlaubt ? (() => {
-    const box = el('input', { type: 'checkbox', checked: nachImportLoeschen, onchange: () => {
-      if (box.checked && !confirm('Nach dem Import auf dem iPhone löschen?\n\n' +
-        'Gilt für Bilder, die per USB vom iPhone geholt wurden. Gelöscht wird erst, wenn die Kopie im Album per Prüfsumme bestätigt ist.\n\n' +
-        'Achtung: Das Löschen über USB ist endgültig – die Bilder landen auf dem iPhone NICHT in „Zuletzt gelöscht“. ' +
-        'Ist iCloud-Fotos eingeschaltet, verschwinden sie auch aus iCloud und von deinen anderen Geräten.')) box.checked = false;
-      nachImportLoeschen = box.checked;
-      postJson('/api/eingang/einstellung', { iphone_nach_import_loeschen: box.checked })
-        .catch((e) => alert(`Einstellung nicht gespeichert: ${e.message}`));
-    } });
-    return el('label', { class: 'import-kaestchen', title: `${zahl(vomIphone)} Bilder im Eingang stammen per USB vom iPhone` },
-      box, el('span', { text: 'Nach dem Import auf dem iPhone löschen' }));
-  })() : null;
+  const iphoneKaestchen = vomIphone && zustand.loeschenErlaubt
+    ? loeschenKaestchen(`${zahl(vomIphone)} Bilder im Eingang stammen per USB vom iPhone`) : null;
 
   importKnopf.addEventListener('click', async () => {
     const wahl = await importDialog(gewaehlt.size, info, ordnerWaehlen, ctx.letzterOrdner?.() || '');

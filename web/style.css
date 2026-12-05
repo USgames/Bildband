@@ -294,7 +294,14 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .import-hinzu { background: var(--flaeche); border-radius: var(--radius); padding: 12px; margin-bottom: 8px; }
 .import-hinzu .knopf { margin: 0; }
 .import-iphone { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
-.import-iphone input { min-height: 44px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--linie); background: var(--grund); color: var(--text); font: inherit; }
+.iphone-fortschritt { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.iphone-fortschritt:has(progress[hidden]) { display: none; }
+.iphone-balken { flex: 1; max-width: 480px; height: 14px; appearance: none; border: 0; border-radius: 7px; overflow: hidden; background: var(--linie); }
+.iphone-balken::-webkit-progress-bar { background: var(--linie); border-radius: 7px; }
+.iphone-balken::-webkit-progress-value { background: var(--akzent, #e8a84a); border-radius: 7px; transition: width .4s; }
+.iphone-balken::-moz-progress-bar { background: var(--akzent, #e8a84a); border-radius: 7px; }
+.iphone-prozent { font-variant-numeric: tabular-nums; min-width: 9em; }
+.import-iphone input[type=date] {min-height: 44px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--linie); background: var(--grund); color: var(--text); font: inherit; }
 .hinweis.fehler { color: #ffb4ab; }
 .import-wahl { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 /* Kachelgröße für alle Ansichten (groesse.js): Normal (Standard), Groß, Sehr groß – Klasse am <html>-Element */
