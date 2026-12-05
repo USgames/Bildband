@@ -22,8 +22,8 @@ if ($Seit) { try { $ab = [datetime]::ParseExact($Seit, 'yyyy-MM-dd', $null) } ca
 $abMonat = if ($ab) { $ab.ToString('yyyyMM') } else { $null }
 
 $sh = New-Object -ComObject Shell.Application
-$geraet = $null
-foreach ($it in $sh.NameSpace(17).Items()) { if ($it.Name -match 'iPhone|iPad|Apple') { $geraet = $it; break } }
+. (Join-Path $PSScriptRoot 'geraet.ps1')
+$geraet = Finde-Geraet $sh
 if (-not $geraet) { Melde @{ art = 'fehler'; code = 'kein_geraet' }; exit 0 }
 Melde @{ art = 'geraet'; name = $geraet.Name }
 
@@ -35,6 +35,7 @@ $ordnerListe = New-Object System.Collections.ArrayList
 function Ordner($folder) {
     foreach ($it in $folder.Items()) {
         if (-not $it.IsFolder) { continue }
+        if ($it.Name -like '.*') { continue }   # Android: .thumbnails usw. sind nur Vorschaubilder
         if ($abMonat -and $it.Name -match '^(\d{6})_' -and $Matches[1] -lt $abMonat) { continue }
         [void]$ordnerListe.Add($it)
     }

@@ -32,7 +32,7 @@ keine Cloud, keine Werbung und kein Tracking.
 - **Papierkorb:** Löschen verschiebt nur in `_Archiv\Papierkorb` im Album-Ordner. Von dort lässt sich alles wiederherstellen. Endgültig gelöscht wird nur mit „Papierkorb leeren“, nach zwei Rückfragen. Die Dateien landen dann nicht im Windows-Papierkorb.
 - **Ordner verwalten:** Ordner lassen sich anlegen, umbenennen, verschieben und in den Papierkorb legen. Ausgewählte Bilder lassen sich in einen anderen Ordner verschieben oder kopieren, die Kopie wird dabei über ihre Prüfsumme geprüft. Auch der Album-Ordner selbst lässt sich umstellen, z. B. nach dem Umzug auf eine neue Platte.
 - **Import:**
-  - Neue Bilder kommen per Hochladen (am iPhone über die Fotoauswahl), per Ziehen & Ablegen oder per USB vom iPhone (Windows).
+  - Neue Bilder kommen per Hochladen (am Smartphone über die Fotoauswahl), per Ziehen & Ablegen oder per USB-Kabel vom Smartphone (Windows). Per USB erkennt Bildband iPhones und Android-Smartphones; ein Android-Gerät muss dafür im USB-Modus „Dateiübertragung“ sein. Getestet ist der USB-Abruf bisher nur mit dem iPhone.
   - Sie landen zuerst in einem Eingang: auswählen, taggen, dann ins Album, auch nach Datum vorsortiert.
   - Standardziel ist der Ordner „Import“ 📥. Er steht in der Ordneransicht immer ganz oben, auch solange er noch leer ist; angelegt wird er erst beim ersten Import.
   - Doppeltes erkennt Bildband und importiert es nicht zweimal.
@@ -55,7 +55,7 @@ keine Cloud, keine Werbung und kein Tracking.
 
 ## Voraussetzungen
 
-- **Windows 10/11.** Entwickelt und getestet unter Windows 11. Start-Link und iPhone-Abruf per USB gibt es nur unter Windows.
+- **Windows 10/11.** Entwickelt und getestet unter Windows 11. Start-Link und Smartphone-Abruf per USB gibt es nur unter Windows.
 - **Python 3**, entwickelt mit Python 3.14: https://www.python.org/downloads/ (bei der Installation „Add python.exe to PATH“ anhaken)
 - Python-Pakete installieren:
   ```
@@ -113,7 +113,8 @@ kern/                    Server (Python, nur Standardbibliothek + OpenCV/NumPy)
   serien.py              ähnliche Serienbilder finden
   karte.py               GPS-Positionen für die Karte auslesen
   bearbeiten.py          verlustfrei drehen, ins Archiv legen
-  papierkorb.py, ordner.py, eingang.py, iphone*.ps1
+  papierkorb.py, ordner.py, eingang.py
+  iphone*.ps1, geraet.ps1  Smartphone (iPhone/Android) per USB über die Windows-Shell
 web/                     Oberfläche: HTML, CSS, JavaScript (ES-Module, ohne Framework und ohne Build)
 docs/                    Projektseite (GitHub Pages)
 ```

@@ -149,17 +149,18 @@ async function importDialog(anzahl, info, ordnerWaehlen, vorschlag = '') {
   });
 }
 
-// ---------- Auf dem iPhone löschen ----------
-const iphoneWarnung = (n) => `${dateien(n)} auf dem iPhone löschen?\n\n` +
-  'Gelöscht wird nur, was per USB geholt wurde und nachweislich (Prüfsumme) im Album liegt.\n\n' +
-  'Achtung: Das Löschen über USB ist endgültig – die Bilder landen auf dem iPhone NICHT in „Zuletzt gelöscht“. ' +
-  'Ist iCloud-Fotos eingeschaltet, verschwinden sie auch aus iCloud und von deinen anderen Geräten.\n\n' +
-  'Das iPhone muss angeschlossen und entsperrt sein.';
+// ---------- Auf dem Smartphone löschen (iPhone oder Android, per USB) ----------
+const ENDGUELTIG = 'Achtung: Das Löschen über USB ist endgültig – die Bilder landen NICHT im Papierkorb des Smartphones ' +
+  '(iPhone: „Zuletzt gelöscht“). Werden die Fotos in einer Cloud abgeglichen (z. B. iCloud-Fotos, Google Fotos), ' +
+  'verschwinden sie womöglich auch dort und von deinen anderen Geräten.';
+const iphoneWarnung = (n) => `${dateien(n)} auf dem Smartphone löschen?\n\n` +
+  'Gelöscht wird nur, was per USB geholt wurde und nachweislich (Prüfsumme) im Album liegt.\n\n' + ENDGUELTIG + '\n\n' +
+  'Das Smartphone muss angeschlossen und entsperrt sein.';
 
 async function iphoneLoeschenStarten(hashes) {
   try {
     const e = await postJson('/api/eingang/iphone_loeschen', hashes ? { hashes } : {});
-    if (e.anzahl) meldung(`${dateien(e.anzahl)} werden auf dem iPhone gelöscht …`);
+    if (e.anzahl) meldung(`${dateien(e.anzahl)} werden auf dem Smartphone gelöscht …`);
     return e.anzahl;
   } catch (e) { alert(e.message); return 0; }
 }
@@ -168,9 +169,8 @@ async function iphoneLoeschenStarten(hashes) {
 function loeschenKaestchen(titel) {
   const box = el('input', { type: 'checkbox', checked: nachImportLoeschen, onchange: () => {
     if (box.checked && !confirm('Nach dem Import auf dem Smartphone löschen?\n\n' +
-      'Gilt für Bilder, die per USB vom iPhone geholt wurden. Gelöscht wird erst, wenn die Kopie im Album per Prüfsumme bestätigt ist.\n\n' +
-      'Achtung: Das Löschen über USB ist endgültig – die Bilder landen auf dem iPhone NICHT in „Zuletzt gelöscht“. ' +
-      'Ist iCloud-Fotos eingeschaltet, verschwinden sie auch aus iCloud und von deinen anderen Geräten.')) box.checked = false;
+      'Gilt für Bilder, die per USB vom Smartphone geholt wurden. Gelöscht wird erst, wenn die Kopie im Album per Prüfsumme bestätigt ist.\n\n' +
+      ENDGUELTIG)) box.checked = false;
     nachImportLoeschen = box.checked;
     for (const b of document.querySelectorAll('.import-kaestchen input')) b.checked = box.checked;   // beide Kästchen gleich
     postJson('/api/eingang/einstellung', { iphone_nach_import_loeschen: box.checked })
@@ -219,13 +219,14 @@ export async function zeigeImport(inhalt, ctx) {
   if (zustand.lokal || iz.laeuft || iz.ende || (info.iphone_sicher && zustand.loeschenErlaubt)) {   // USB-Abruf nur am PC; Stand überall
     const seit = el('input', { type: 'date', value: info.iphone_zuletzt || heute(30), max: heute(), 'aria-label': 'Aufnahmen ab' });
     const stand = el('p', { class: 'hinweis klein', role: 'status' });
-    const knopf = el('button', { class: 'knopf', type: 'button', text: '🔌 Vom iPhone holen (USB)', disabled: iz.laeuft, onclick: async () => {
+    const knopf = el('button', { class: 'knopf', type: 'button', text: '🔌 Vom Smartphone holen (USB)', disabled: iz.laeuft,
+      title: info.smartphone_name ? `Zuletzt verbunden: ${info.smartphone_name}` : 'iPhone oder Android-Smartphone per Kabel', onclick: async () => {
       try { await postJson('/api/eingang/iphone', { seit: seit.value }); zeigeImport(inhalt, ctx); }
       catch (e) { alert(e.message); }
     } });
     // Aufräumen: alles, was per USB geholt wurde und sicher im Album liegt, auf dem iPhone löschen
     const aufraeumen = info.iphone_sicher && zustand.loeschenErlaubt && !iz.laeuft
-      ? el('button', { class: 'knopf gefahr', type: 'button', text: `🗑 Auf dem iPhone löschen (${zahl(info.iphone_sicher)} sicher im Album) …`, onclick: async () => {
+      ? el('button', { class: 'knopf gefahr', type: 'button', text: `🗑 Auf dem Smartphone löschen (${zahl(info.iphone_sicher)} sicher im Album) …`, onclick: async () => {
         if (!confirm(iphoneWarnung(info.iphone_sicher))) return;
         await iphoneLoeschenStarten(null); zeigeImport(inhalt, ctx);
       } }) : null;
@@ -234,7 +235,7 @@ export async function zeigeImport(inhalt, ctx) {
     if (iz.laeuft) {
       const zeige = (z) => {
         stand.textContent = z.art === 'loeschen'
-          ? `Auf dem iPhone löschen … ${zahl(z.fertig)} / ${zahl(z.gesamt)} · ${zahl(z.geloescht)} gelöscht`
+          ? `Auf ${z.geraet ? `„${z.geraet}“` : 'dem Smartphone'} löschen … ${zahl(z.fertig)} / ${zahl(z.gesamt)} · ${zahl(z.geloescht)} gelöscht`
           : `${z.schritt}` + (z.gesamt ? ` ${zahl(z.fertig)} / ${zahl(z.gesamt)} · ${zahl(z.neu)} neu im Eingang` : '');
         // Balken: erst die Suche (Ordner i von n), dann das Holen bzw. Löschen (fertig von gesamt)
         const m = /Ordner (\d+) von (\d+)/.exec(z.schritt || '');
@@ -258,13 +259,15 @@ export async function zeigeImport(inhalt, ctx) {
     } else if (iz.ende) {
       const was = iz.art === 'loeschen' ? `Löschen um ${iz.ende}` : `Abruf um ${iz.ende}`;
       stand.textContent = iz.fehler ? `${was}: ${iz.fehler}`
-        : iz.art === 'loeschen' ? `${was} fertig: ${dateien(iz.geloescht)} auf dem iPhone gelöscht.` : `${was} fertig: ${dateien(iz.neu)} neu geholt.`;
+        : iz.art === 'loeschen' ? `${was} fertig: ${dateien(iz.geloescht)} auf ${iz.geraet ? `„${iz.geraet}“` : 'dem Smartphone'} gelöscht.`
+        : `${was} fertig: ${dateien(iz.neu)} neu geholt${iz.geraet ? ` von „${iz.geraet}“` : ''}.`;
       if (iz.fehler) stand.classList.add('fehler');
     } else {
-      stand.textContent = 'iPhone per Kabel anschließen, entsperren und bei Bedarf „Vertrauen“ antippen. Geholt werden nur Aufnahmen, die Bildband noch nicht geholt hat.';
+      stand.textContent = 'Smartphone per Kabel anschließen und entsperren. iPhone: bei Bedarf „Vertrauen“ antippen. Android: in der USB-Meldung „Dateiübertragung“ wählen. ' +
+        'Geholt werden nur Aufnahmen, die Bildband noch nicht geholt hat.';
     }
     hinzu.append(...[zustand.lokal ? el('div', { class: 'import-iphone' }, knopf, el('label', {}, 'Aufnahmen ab ', seit),
-        zustand.loeschenErlaubt ? loeschenKaestchen('Gilt für den nächsten Import von Bildern, die per USB vom iPhone geholt wurden') : null) : null,
+        zustand.loeschenErlaubt ? loeschenKaestchen('Gilt für den nächsten Import von Bildern, die per USB vom Smartphone geholt wurden') : null) : null,
       aufraeumen ? el('div', { class: 'import-iphone' }, aufraeumen) : null,
       el('div', { class: 'iphone-fortschritt' }, balken, prozent), stand].filter(Boolean));   // append würde null als Text „null“ zeigen
   }
@@ -339,7 +342,7 @@ export async function zeigeImport(inhalt, ctx) {
   // Kästchen „Nach dem Import auf dem iPhone löschen“ – nur, wenn per USB geholte Bilder im Eingang liegen
   const vomIphone = liste.filter((d) => d.i).length;
   const iphoneKaestchen = vomIphone && zustand.loeschenErlaubt
-    ? loeschenKaestchen(`${zahl(vomIphone)} Bilder im Eingang stammen per USB vom iPhone`) : null;
+    ? loeschenKaestchen(`${zahl(vomIphone)} Bilder im Eingang stammen per USB vom Smartphone`) : null;
 
   if (importLaeuft) {   // Ansicht wurde während eines Imports neu aufgebaut: kein zweiter Start, Fortschritt zeigt die Meldung
     importKnopf.disabled = archivKnopf.disabled = wegKnopf.disabled = true;
@@ -391,8 +394,8 @@ export async function zeigeImport(inhalt, ctx) {
   });
   wegKnopf.addEventListener('click', async () => {
     const n = gewaehlt.size;
-    if (!confirm(`${dateien(n)} aus dem Eingang verwerfen?\n\nNur die Kopie im Eingang wird gelöscht. Das Album und die Fotos auf dem iPhone bleiben unverändert` +
-      (zustand.lokal ? ', und Bildband holt sie beim nächsten Abruf vom iPhone nicht noch einmal.' : '.'))) return;
+    if (!confirm(`${dateien(n)} aus dem Eingang verwerfen?\n\nNur die Kopie im Eingang wird gelöscht. Das Album und die Fotos auf dem Smartphone bleiben unverändert` +
+      (zustand.lokal ? ', und Bildband holt sie beim nächsten Abruf vom Smartphone nicht noch einmal.' : '.'))) return;
     try { const e = await postJson('/api/eingang/verwerfen', { ids: [...gewaehlt] }); meldung(`${dateien(e.anzahl)} verworfen.`); }
     catch (e) { alert(e.message); }
     zeigeImport(inhalt, ctx);

@@ -11,8 +11,8 @@ function Melde($o) { [Console]::Out.WriteLine(($o | ConvertTo-Json -Compress)); 
 function Eigenschaft($it, $name) { try { return $it.ExtendedProperty($name) } catch { return $null } }
 
 $sh = New-Object -ComObject Shell.Application
-$geraet = $null
-foreach ($it in $sh.NameSpace(17).Items()) { if ($it.Name -match 'iPhone|iPad|Apple') { $geraet = $it; break } }
+. (Join-Path $PSScriptRoot 'geraet.ps1')
+$geraet = Finde-Geraet $sh
 if (-not $geraet) { Melde @{ art = 'fehler'; code = 'kein_geraet' }; exit 0 }
 Melde @{ art = 'geraet'; name = $geraet.Name }
 $speicher = @($geraet.GetFolder.Items() | Where-Object { $_.IsFolder })

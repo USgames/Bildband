@@ -18,16 +18,18 @@ MAX_GROESSE = 8 * 1024 ** 3
 PS_SKRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'iphone.ps1')
 PS_LOESCHEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'iphone_loeschen.ps1')
 
-iphone_zustand = {'laeuft': False, 'art': 'holen', 'schritt': '', 'fertig': 0, 'gesamt': 0, 'neu': 0, 'geloescht': 0, 'fehler': None, 'ende': None}
+# USB-Abruf: iPhone/iPad oder Android-Smartphone (Modus „Dateiübertragung“); 'geraet' = Name unter „Dieser PC“, z. B. „Galaxy S23“
+iphone_zustand = {'laeuft': False, 'art': 'holen', 'schritt': '', 'fertig': 0, 'gesamt': 0, 'neu': 0, 'geloescht': 0, 'fehler': None, 'ende': None, 'geraet': None}
 _sperre = threading.Lock()
 FEHLER = {
-    'kein_geraet': 'Kein iPhone gefunden. Bitte per Kabel anschließen und entsperren. Erscheint es im Explorer unter „Dieser PC“?',
-    'gesperrt': 'Das iPhone zeigt keine Fotos. Bitte entsperren und auf dem iPhone „Vertrauen“ antippen, dann noch einmal.',
-    'kopie': '„{name}“ ließ sich nicht kopieren, der Abruf wurde angehalten. Meist ist das iPhone gesperrt: '
-             'Bitte entsperrt lassen (Auto-Sperre ggf. kurz auf „Nie“) und noch einmal „Vom iPhone holen“ – Bereits Geholtes wird übersprungen.',
-    'nicht_gefunden': '„{name}“ ist nicht mehr auf dem iPhone (schon gelöscht?).',
-    'verschieben': '„{name}“ ließ sich nicht vom iPhone nehmen, das Löschen wurde angehalten. Ist das iPhone entsperrt?',
-    'nicht_geloescht': 'Das iPhone hat „{name}“ nicht gelöscht (es lässt das Löschen über USB offenbar nicht zu). Bitte in der Fotos-App löschen.',
+    'kein_geraet': 'Kein Smartphone gefunden. Bitte per Kabel anschließen und entsperren. iPhone: auf „Vertrauen“ tippen. '
+                   'Android: in der USB-Meldung „Dateiübertragung“ wählen. Erscheint es im Explorer unter „Dieser PC“?',
+    'gesperrt': 'Das Smartphone zeigt keine Fotos. Bitte entsperren (iPhone: „Vertrauen“ antippen, Android: „Dateiübertragung“ wählen), dann noch einmal.',
+    'kopie': '„{name}“ ließ sich nicht kopieren, der Abruf wurde angehalten. Meist ist das Smartphone gesperrt: '
+             'Bitte entsperrt lassen (Bildschirmsperre ggf. kurz auf „Nie“) und noch einmal „Vom Smartphone holen“ – Bereits Geholtes wird übersprungen.',
+    'nicht_gefunden': '„{name}“ ist nicht mehr auf dem Smartphone (schon gelöscht?).',
+    'verschieben': '„{name}“ ließ sich nicht vom Smartphone nehmen, das Löschen wurde angehalten. Ist das Smartphone entsperrt?',
+    'nicht_geloescht': 'Das Smartphone hat „{name}“ nicht gelöscht (es lässt das Löschen über USB offenbar nicht zu). Bitte in der Fotos- bzw. Galerie-App löschen.',
 }
 
 def _typ(name):
@@ -246,7 +248,7 @@ def iphone_loeschen(hashes=None):
     try: zeilen = [dict(z) for z in iphone_sicher(con, hashes)]
     finally: con.close()
     if not zeilen: return 0
-    iphone_zustand.update(laeuft=True, art='loeschen', schritt='iPhone suchen …', fertig=0, gesamt=len(zeilen), neu=0, geloescht=0,
+    iphone_zustand.update(laeuft=True, art='loeschen', schritt='Smartphone suchen …', fertig=0, gesamt=len(zeilen), neu=0, geloescht=0,
                           fehler=None, ende=None)
     threading.Thread(target=_loeschen_lauf, args=(zeilen,), daemon=True).start()
     return len(zeilen)
@@ -266,7 +268,8 @@ def _loeschen_lauf(zeilen):
             try: m = json.loads(zeile.decode('utf-8-sig').strip() or '{}')
             except ValueError: continue
             art = m.get('art')
-            if art == 'geraet': iphone_zustand['schritt'] = 'Auf dem iPhone löschen'
+            if art == 'geraet':
+                iphone_zustand.update(geraet=m.get('name'), schritt=f"Auf „{m.get('name') or 'Smartphone'}“ löschen")
             elif art == 'fehler':
                 iphone_zustand['fehler'] = FEHLER.get(m.get('code'), m.get('code')).format(name=m.get('name', ''))
                 if m.get('code') == 'nicht_gefunden': iphone_zustand['fertig'] += 1
@@ -302,7 +305,7 @@ def _loeschen_lauf(zeilen):
 def iphone_holen(seit=None):
     """Startet im Hintergrund: neue Aufnahmen vom angeschlossenen iPhone in den Eingang holen."""
     if iphone_zustand['laeuft']: return False
-    iphone_zustand.update(laeuft=True, art='holen', schritt='iPhone suchen …', fertig=0, gesamt=0, neu=0, geloescht=0, fehler=None, ende=None)
+    iphone_zustand.update(laeuft=True, art='holen', schritt='Smartphone suchen …', fertig=0, gesamt=0, neu=0, geloescht=0, fehler=None, ende=None)
     threading.Thread(target=_iphone_lauf, args=(seit,), daemon=True).start()
     return True
 
@@ -323,7 +326,9 @@ def _iphone_lauf(seit):
             try: m = json.loads(zeile.decode('utf-8-sig').strip() or '{}')
             except ValueError: continue
             art = m.get('art')
-            if art == 'geraet': iphone_zustand['schritt'] = f"{m.get('name')}: Aufnahmen suchen …"
+            if art == 'geraet':
+                iphone_zustand.update(geraet=m.get('name'), schritt=f"{m.get('name')}: Aufnahmen suchen …")
+                db.einstellung_speichern(smartphone_name=m.get('name'))   # für die Beschriftung der Knöpfe
             elif art == 'suche':   # Ordner für Ordner durchsuchen (dauert beim iPhone etliche Sekunden je Ordner)
                 mo = re.match(r'(\d{4})(\d{2})_', m.get('name') or '')
                 iphone_zustand['schritt'] = (f"Aufnahmen suchen … Ordner {m.get('i')} von {m.get('n')}"
@@ -335,7 +340,7 @@ def _iphone_lauf(seit):
                 p = m.get('pfad'); h = None
                 if p and os.path.isfile(p):
                     try:
-                        stand, _, h = aufnehmen(con, p, m.get('name') or os.path.basename(p), 'iPhone', m.get('mtime'))
+                        stand, _, h = aufnehmen(con, p, m.get('name') or os.path.basename(p), iphone_zustand.get('geraet') or 'Smartphone', m.get('mtime'))
                         if stand == 'neu': iphone_zustand['neu'] += 1
                     except OSError as e:
                         iphone_zustand['fehler'] = f"{m.get('name')}: {e}"

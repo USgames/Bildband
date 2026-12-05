@@ -580,7 +580,8 @@ class Handler(BaseHTTPRequestHandler):
             if was == 'eingang':
                 e = db.einstellungen()
                 return self._json({'dateien': eingang.liste(con), 'iphone': eingang.iphone_zustand,
-                                   'iphone_zuletzt': e.get('iphone_zuletzt'), 'import_ordner': eingang.IMPORT_ORDNER,
+                                   'iphone_zuletzt': e.get('iphone_zuletzt'), 'smartphone_name': e.get('smartphone_name'),
+                                   'import_ordner': eingang.IMPORT_ORDNER,
                                    'iphone_sicher': len(eingang.iphone_sicher(con)),
                                    'iphone_nach_import_loeschen': bool(e.get('iphone_nach_import_loeschen')),
                                    'basis_bild': eingang.BASIS_BILD, 'basis_video': eingang.BASIS_VIDEO})
