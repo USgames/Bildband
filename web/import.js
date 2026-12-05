@@ -214,7 +214,7 @@ export async function zeigeImport(inhalt, ctx) {
       const zeige = (z) => {
         stand.textContent = z.art === 'loeschen'
           ? `Auf dem iPhone löschen … ${zahl(z.fertig)} / ${zahl(z.gesamt)} · ${zahl(z.geloescht)} gelöscht`
-          : `${z.schritt}` + (z.gesamt ? ` ${zahl(z.fertig)} / ${zahl(z.gesamt)}` : '') + ` · ${zahl(z.neu)} neu im Eingang`;
+          : `${z.schritt}` + (z.gesamt ? ` ${zahl(z.fertig)} / ${zahl(z.gesamt)} · ${zahl(z.neu)} neu im Eingang` : '');
       };
       zeige(iz);
       // Während des Abrufs nur den Stand aktualisieren; neu aufbauen erst, wenn neue Dateien da sind oder der Abruf endet

@@ -46,7 +46,10 @@ foreach ($s in $speicher) {
 
 # Dateien: nur neue (noch nie geholte) und ab dem gewuenschten Datum, aelteste zuerst
 $neu = New-Object System.Collections.ArrayList
+$nr = 0
 foreach ($o in ($ordnerListe | Sort-Object Name)) {
+    $nr++   # Fortschritt melden: das Auflisten dauert je Ordner etliche Sekunden
+    Melde @{ art = 'suche'; i = $nr; n = $ordnerListe.Count; name = $o.Name; gefunden = $neu.Count }
     foreach ($it in $o.GetFolder.Items()) {
         if ($it.IsFolder) { continue }
         $groesse = Eigenschaft $it 'System.Size'

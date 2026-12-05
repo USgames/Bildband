@@ -324,6 +324,10 @@ def _iphone_lauf(seit):
             except ValueError: continue
             art = m.get('art')
             if art == 'geraet': iphone_zustand['schritt'] = f"{m.get('name')}: Aufnahmen suchen …"
+            elif art == 'suche':   # Ordner für Ordner durchsuchen (dauert beim iPhone etliche Sekunden je Ordner)
+                mo = re.match(r'(\d{4})(\d{2})_', m.get('name') or '')
+                iphone_zustand['schritt'] = (f"Aufnahmen suchen … Ordner {m.get('i')} von {m.get('n')}"
+                                             + (f" ({mo[2]}/{mo[1]})" if mo else '') + f", bisher {m.get('gefunden', 0)} neue gefunden")
             elif art == 'gesamt': iphone_zustand.update(gesamt=m.get('n', 0), schritt='Aufnahmen holen')
             elif art == 'fehler': iphone_zustand['fehler'] = FEHLER.get(m.get('code'), m.get('code')).format(name=m.get('name', ''))
             elif art == 'datei':
