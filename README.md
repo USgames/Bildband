@@ -29,6 +29,7 @@ keine Cloud, keine Werbung und kein Tracking.
   - Neue Bilder kommen per Hochladen (am iPhone über die Fotoauswahl), per Ziehen & Ablegen oder per USB vom iPhone (Windows).
   - Sie landen zuerst in einem Eingang: auswählen, taggen, dann ins Album, auch nach Datum vorsortiert.
   - Doppeltes erkennt Bildband und importiert es nicht zweimal.
+  - „🔁 Ähnliche Serien finden“ schlägt Serienbilder vor: Aufnahmen, die kurz nacheinander entstanden und fast gleich aussehen. Das schärfste ist mit ★ markiert. „Doppler auswählen“ wählt die übrigen aus. Du kannst einzelne davon wieder abwählen und den Rest mit „🗄 Ins Archiv …“ nach `_Archiv\Duplikate\Serien` legen. Bildband schlägt nur vor; ohne deinen Klick passiert nichts. Archivierte Bilder erscheinen nicht im Album und kommen nicht in die Sicherung.
 - **Sicherung:** Der Knopf „💾 Sicherung“ auf der Startseite sichert alle Bilder und Videos samt Tags und Favoriten auf eine andere Platte, z. B. eine USB-Platte.
   - Die Platte muss nicht leer sein: Bildband schreibt nur in den Ordner `Bildband-Sicherung` und prüft vorher den Platz.
   - Spätere Sicherungen kopieren nur Neues. Verschobene Dateien werden nur nachgezogen, und jede Datei wird gegen ihre Prüfsumme geprüft.

@@ -128,6 +128,40 @@ def verwerfen(con, ids):
         n += 1
     return n
 
+ARCHIV_SERIEN = os.path.join('_Archiv', 'Duplikate', 'Serien')
+
+def archivieren(con, album, ids):
+    """Ausgewählte Eingangs-Dateien (z. B. überzählige Serienbilder) nach _Archiv\\Duplikate\\Serien\\Jahr\\Jahr-Monat
+    kopieren statt ins Album – nur auf ausdrücklichen Klick. Geprüft per SHA-256, nie überschrieben, danach aus dem Eingang.
+    Diese Dateien erscheinen nicht im Album und werden nicht mitgesichert."""
+    erg = {'ok': 0, 'fehler': []}
+    for eid in ids:
+        quelle, r = pfad(con, int(eid))
+        if not r: continue
+        if not quelle: erg['fehler'].append(f"{r['name']}: liegt nicht mehr im Eingang"); continue
+        d = r['datum']
+        unter = os.path.join(ARCHIV_SERIEN, d[:4], d[:7]) if d else os.path.join(ARCHIV_SERIEN, 'ohne Datum')
+        teil = None
+        try:
+            ziel = _freier_name(_im_album(album, os.path.join(unter, _zielname(r))))
+            os.makedirs(os.path.dirname(ziel), exist_ok=True)
+            teil = ziel + '.teil'
+            shutil.copy2(quelle, teil)
+            if index.hash_datei(teil) != r['hash']: raise OSError('Kopie fehlerhaft (Prüfsumme stimmt nicht)')
+            os.replace(teil, ziel); teil = None
+        except (OSError, ValueError) as e:
+            if teil and os.path.exists(teil):
+                try: os.remove(teil)
+                except OSError: pass
+            erg['fehler'].append(f"{r['name']}: {e}"); continue
+        rel = os.path.relpath(ziel, album); st = os.stat(ziel)
+        with con:
+            con.execute('INSERT OR REPLACE INTO weitere(rel, name, groesse, mtime, hash) VALUES(?,?,?,?,?)',
+                        (rel, os.path.basename(rel), st.st_size, st.st_mtime, r['hash']))
+        verwerfen(con, [r['id']])
+        erg['ok'] += 1
+    return erg
+
 def _zielordner(art, r, ordner, basis_bild, basis_video):
     if art == 'ordner': return ordner
     if art == 'datum':

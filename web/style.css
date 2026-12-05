@@ -317,6 +317,15 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 body.import-offen .inhalt { padding-bottom: 96px; }
 .inhalt.ablegen { outline: 3px dashed var(--akzent); outline-offset: -6px; }
 .kachel .schon { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 6px; font-size: .72rem; background: rgba(0,0,0,.75); color: var(--akzent2); }
+/* Serien ähnlicher Bilder im Import: farbiger Rahmen (abwechselnd), Marke unten links, das schärfste mit ★ */
+.kachel.in-serie:not(.gewaehlt) { outline: 3px solid var(--serienfarbe); outline-offset: -3px; }
+.kachel.serie-a { --serienfarbe: #6fa8dc; }
+.kachel.serie-b { --serienfarbe: #b48ee0; }
+.kachel .serie-marke { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: 999px; font-size: .72rem;
+  background: rgba(0,0,0,.72); color: #fff; border: 1px solid var(--serienfarbe); }
+.kachel .serie-marke.beste { background: var(--serienfarbe); color: #111; font-weight: 700; }
+.serien-kasten { background: var(--flaeche); border-radius: var(--radius); padding: 10px 14px; margin: 0 0 12px; }
+.serien-kasten p { margin: 0 0 8px; color: var(--text2); font-size: .92rem; }
 .kachel .lupe { position: absolute; left: 4px; top: 4px; width: 36px; height: 36px; display: grid; place-items: center; background: rgba(0,0,0,.55); border-radius: 999px; }
 .kachel .lupe::after { content: ''; position: absolute; inset: -4px; }
 .import-option { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--linie); cursor: pointer; }

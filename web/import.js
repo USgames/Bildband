@@ -168,6 +168,7 @@ async function iphoneLoeschenStarten(hashes) {
 let iphoneUhr = null;
 let nachImportLoeschen = false;   // Kästchen „Nach dem Import auf dem iPhone löschen“
 const gewaehlt = new Set();   // bleibt beim Neuaufbau der Ansicht erhalten (z. B. während eines Abrufs)
+let serien = null;   // Ergebnis von „Ähnliche Serien finden“: [{ids, beste}], bleibt bis zum nächsten Suchen oder Ausblenden
 export async function zeigeImport(inhalt, ctx) {
   const { setzePfad, setzeReiter, ordnerWaehlen, ordnerHref, aktualisiereZaehler } = ctx;
   setzeReiter(''); setzePfad([{ name: 'Import' }]);
@@ -235,8 +236,8 @@ export async function zeigeImport(inhalt, ctx) {
     } else {
       stand.textContent = 'iPhone per Kabel anschließen, entsperren und bei Bedarf „Vertrauen“ antippen. Geholt werden nur Aufnahmen, die Bildband noch nicht geholt hat.';
     }
-    hinzu.append(zustand.lokal ? el('div', { class: 'import-iphone' }, knopf, el('label', {}, 'Aufnahmen ab ', seit)) : null,
-      aufraeumen ? el('div', { class: 'import-iphone' }, aufraeumen) : null, stand);
+    hinzu.append(...[zustand.lokal ? el('div', { class: 'import-iphone' }, knopf, el('label', {}, 'Aufnahmen ab ', seit)) : null,
+      aufraeumen ? el('div', { class: 'import-iphone' }, aufraeumen) : null, stand].filter(Boolean));   // append würde null als Text „null“ zeigen
   }
 
   // Ziehen & Ablegen am PC
@@ -260,15 +261,22 @@ export async function zeigeImport(inhalt, ctx) {
   const text = el('span');
   const importKnopf = el('button', { class: 'knopf haupt', type: 'button', text: 'Importieren …' });
   const wegKnopf = el('button', { class: 'knopf gefahr', type: 'button', text: 'Verwerfen' });
+  const archivKnopf = el('button', { class: 'knopf', type: 'button', text: '🗄 Ins Archiv …', hidden: !zustand.loeschenErlaubt,
+    title: 'Ausgewählte Bilder nicht ins Album, sondern nach _Archiv\\Duplikate\\Serien legen' });
   const aufhebenKnopf = el('button', { class: 'knopf', type: 'button', text: '✕ Auswahl aufheben', onclick: () => alle(() => false) });
-  leiste.append(text, aufhebenKnopf, importKnopf, wegKnopf);
+  leiste.append(text, aufhebenKnopf, importKnopf, archivKnopf, wegKnopf);
   const kacheln = new Map();
   const zaehlen = () => {
     text.textContent = `${zahl(gewaehlt.size)} von ${zahl(liste.length)} ausgewählt`;
     aufhebenKnopf.hidden = !gewaehlt.size;
-    importKnopf.disabled = wegKnopf.disabled = !gewaehlt.size;
+    importKnopf.disabled = wegKnopf.disabled = archivKnopf.disabled = !gewaehlt.size;
     importKnopf.disabled ||= !zustand.loeschenErlaubt;
   };
+
+  // Serien: nur Einträge, die noch im Eingang liegen; je Datei Nummer der Serie, Stelle und ob sie die schärfste ist
+  if (serien) serien = serien.map((s) => ({ ...s, ids: s.ids.filter((id) => da.has(id)) })).filter((s) => s.ids.length > 1);
+  const inSerie = new Map();
+  (serien || []).forEach((s, nr) => s.ids.forEach((id, i) => inSerie.set(id, { nr: nr + 1, pos: i + 1, n: s.ids.length, beste: id === s.beste })));
   const setze = (id, an) => {
     if (an) gewaehlt.add(id); else gewaehlt.delete(id);
     const k = kacheln.get(id); k.classList.toggle('gewaehlt', an); k.setAttribute('aria-pressed', an);
@@ -284,12 +292,15 @@ export async function zeigeImport(inhalt, ctx) {
     const img = el('img', { src: `/eingang/vorschau/${d.id}`, alt: d.n, loading: 'lazy', decoding: 'async', draggable: 'false' });
     img.addEventListener('load', () => img.classList.add('da'), { once: true });
     img.addEventListener('error', () => img.classList.add('da'), { once: true });
-    const k = el('button', { class: 'kachel' + (gewaehlt.has(d.id) ? ' gewaehlt' : ''), type: 'button', 'aria-pressed': String(gewaehlt.has(d.id)),
-      title: d.n + (d.a ? `\nliegt schon im Album (${d.a})` : ''),
+    const s = inSerie.get(d.id);
+    const k = el('button', { class: 'kachel' + (gewaehlt.has(d.id) ? ' gewaehlt' : '') + (s ? ` in-serie serie-${s.nr % 2 ? 'a' : 'b'}` : ''),
+      type: 'button', 'aria-pressed': String(gewaehlt.has(d.id)),
+      title: d.n + (d.a ? `\nliegt schon im Album (${d.a})` : '') + (s ? `\nSerie ${s.nr}: Bild ${s.pos} von ${s.n}${s.beste ? ' – das schärfste' : ''}` : ''),
       onclick: (e) => { if (e.target.closest('.lupe')) return grossAnsehen(d); setze(d.id, !gewaehlt.has(d.id)); zaehlen(); } },
       img,
       d.t === 'video' ? el('span', { class: 'video', text: '▶ Video' }) : null,
       d.a ? el('span', { class: 'schon', text: 'schon im Album' }) : null,
+      s ? el('span', { class: 'serie-marke' + (s.beste ? ' beste' : ''), text: (s.beste ? '★ ' : '') + `Serie ${s.nr} · ${s.pos}/${s.n}` }) : null,
       el('span', { class: 'lupe', title: 'Groß ansehen', 'aria-label': 'Groß ansehen', text: '🔍' }),
       el('span', { class: 'haken', 'aria-hidden': 'true', text: '✓' }));
     kacheln.set(d.id, k); raster.append(k);
@@ -346,6 +357,50 @@ export async function zeigeImport(inhalt, ctx) {
     zeigeImport(inhalt, ctx);
   });
 
+  // Ausgewählte (z. B. überzählige Serienbilder) nicht ins Album, sondern ins Archiv legen – nur auf Klick, mit Rückfrage
+  archivKnopf.addEventListener('click', async () => {
+    const ids = [...gewaehlt];
+    const videos = liste.filter((d) => gewaehlt.has(d.id) && d.t === 'video').length;
+    if (!confirm(`${dateien(ids.length)} ins Archiv legen statt ins Album?\n\n` +
+      'Sie kommen nach „_Archiv\\Duplikate\\Serien\\Jahr\\Jahr-Monat“ im Album-Ordner und werden aus dem Eingang genommen. ' +
+      'Im Album, in der Zeitleiste und in der Sicherung erscheinen sie nicht. Im Explorer kannst du sie jederzeit wieder hervorholen.' +
+      (videos ? `\n\nDarunter ${videos === 1 ? 'ist 1 Video' : `sind ${zahl(videos)} Videos`}.` : ''))) return;
+    let ok = 0; const fehler = [];
+    archivKnopf.disabled = importKnopf.disabled = wegKnopf.disabled = true;
+    for (let i = 0; i < ids.length; i += 25) {
+      text.textContent = `Ins Archiv … ${zahl(i)} / ${zahl(ids.length)}`;
+      try { const e = await postJson('/api/eingang/archivieren', { ids: ids.slice(i, i + 25) }); ok += e.ok; fehler.push(...e.fehler); }
+      catch (e) { fehler.push(e.message); break; }
+    }
+    meldung(`${dateien(ok)} ins Archiv gelegt (_Archiv\\Duplikate\\Serien).`);
+    if (fehler.length) alert(`${fehler.length} Datei(en) konnten nicht ins Archiv gelegt werden:\n\n` + fehler.slice(0, 10).join('\n'));
+    zeigeImport(inhalt, ctx);
+  });
+
+  // Ähnliche Serien suchen (Vorschlag); „Doppler auswählen“ wählt je Serie alle außer dem schärfsten aus
+  const serienKnopf = el('button', { class: 'knopf klein', type: 'button', text: serien ? '🔁 Serien neu suchen' : '🔁 Ähnliche Serien finden',
+    title: 'Optisch fast gleiche Bilder, die kurz nacheinander aufgenommen wurden', onclick: async () => {
+      serienKnopf.disabled = true; serienKnopf.textContent = 'Wird gesucht …';
+      try { serien = (await holeJson('/api/eingang/serien')).serien; }
+      catch (e) { alert(e.message); serienKnopf.disabled = false; return; }
+      if (!serien.length) { serien = null; meldung('Keine ähnlichen Serien gefunden.'); }
+      zeigeImport(inhalt, ctx);
+    } });
+  let serienKasten = null;
+  if (serien?.length) {
+    const anzahlBilder = serien.reduce((n, s) => n + s.ids.length, 0);
+    serienKasten = el('div', { class: 'serien-kasten' },
+      el('p', { text: `${zahl(serien.length)} ${serien.length === 1 ? 'Serie' : 'Serien'} mit ${zahl(anzahlBilder)} ähnlichen Bildern gefunden. ` +
+        'Je Serie ist das schärfste Bild mit ★ markiert. „Doppler auswählen“ wählt die übrigen aus. Tippe an, was du doch behalten willst. ' +
+        'Dann „🗄 Ins Archiv …“ oder „Verwerfen“, den Rest wie gewohnt importieren.' }),
+      el('div', { class: 'titel-knoepfe' },
+        el('button', { class: 'knopf klein', type: 'button', text: 'Doppler auswählen', onclick: () => {
+          const doppler = new Set(serien.flatMap((s) => s.ids.filter((id) => id !== s.beste)));
+          alle((d) => doppler.has(d.id));
+        } }),
+        el('button', { class: 'knopf klein', type: 'button', text: 'Serien ausblenden', onclick: () => { serien = null; zeigeImport(inhalt, ctx); } })));
+  }
+
   zaehlen();
   inhalt.replaceChildren(...[kopf, hinzu,
     el('h2', { class: 'abschnitt', text: 'Im Eingang – antippen wählt aus' }),
@@ -354,7 +409,7 @@ export async function zeigeImport(inhalt, ctx) {
       el('button', { class: 'knopf klein', type: 'button', text: 'Alle neuen auswählen', onclick: () => alle((d) => !d.a) }),
       el('button', { class: 'knopf klein', type: 'button', text: 'Alle', onclick: () => alle(() => true) }),
       el('button', { class: 'knopf klein', type: 'button', text: 'Auswahl aufheben', onclick: () => alle(() => false) }),
-      iphoneKaestchen, groessenSchalter()),
-    raster, leiste].filter(Boolean));   // replaceChildren würde null als Text „null“ einfügen
+      serienKnopf, iphoneKaestchen, groessenSchalter()),
+    serienKasten, raster, leiste].filter(Boolean));   // replaceChildren würde null als Text „null“ einfügen
   document.body.classList.add('import-offen');
 }

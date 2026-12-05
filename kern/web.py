@@ -1,7 +1,7 @@
 """HTTP-Server: liefert Oberfläche, JSON-API, Vorschaubilder und Originale (nur per Datei-ID)."""
 import os, json, re, time, mimetypes, threading, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from . import db, index, vorschau, papierkorb, ordner, tags, eingang, umwandeln, sicherung
+from . import db, index, vorschau, papierkorb, ordner, tags, eingang, umwandeln, sicherung, serien
 
 WEB = os.path.join(db.PROJEKT, 'web')
 STATISCH = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -359,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
             if 'iphone_nach_import_loeschen' not in daten: return self._fehler(400, 'unbekannte Einstellung')
             db.einstellung_speichern(iphone_nach_import_loeschen=bool(daten['iphone_nach_import_loeschen']))
             return self._json({'ok': True})
-        if was in ('importieren', 'verschieben', 'kopieren') and not self.loeschen_erlaubt:
+        if was in ('importieren', 'verschieben', 'kopieren', 'archivieren') and not self.loeschen_erlaubt:
             return self._fehler(403, 'Änderungen am Album sind abgeschaltet (Bildband wurde mit --ohne-loeschen gestartet).')
         if not ids: return self._fehler(400, 'keine Dateien angegeben')
         with _schreib_sperre:
@@ -372,6 +372,7 @@ class Handler(BaseHTTPRequestHandler):
                                               [t for t in daten.get('tag_ids', []) if isinstance(t, int)])
                 elif was == 'verschieben': erg = ordner.dateien_verschieben(con, self.album, ids, daten.get('ziel', ''))
                 elif was == 'kopieren': erg = ordner.dateien_kopieren(con, self.album, ids, daten.get('ziel', ''))
+                elif was == 'archivieren': erg = eingang.archivieren(con, self.album, ids)   # Serienbilder nach _Archiv\Duplikate\Serien
                 else: return self._fehler(404, 'unbekannte Anfrage')
             except ordner.OrdnerFehler as e:
                 return self._fehler(400, str(e))
@@ -473,6 +474,8 @@ class Handler(BaseHTTPRequestHandler):
                     if was == 'sicherung/zurueck_plan': return self._json(sicherung.zurueck_planen(self.album, q.get('wurzel'), q.get('ziel')))
                 except sicherung.SicherungFehler as e:
                     return self._fehler(409, str(e))
+            if was == 'eingang/serien':   # optisch ähnliche Aufnahmen im Eingang (nur Vorschlag)
+                return self._json({'serien': serien.finden(con, eingang.pfad)})
             if was == 'album/pruefen':   # neuen Album-Ordner vorab ansehen (nur lesen)
                 if not self._lokal(): return self._fehler(403, 'Den Album-Ordner kann man nur am PC ändern, auf dem Bildband läuft.')
                 return self._json(_album_pruefen(con, q.get('pfad', '')))
