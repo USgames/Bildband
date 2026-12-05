@@ -181,6 +181,7 @@ function loeschenKaestchen(titel) {
 
 // Angeschlossenes Gerät beim Namen nennen: „iPhone“, „iPad“ oder der Modellname (Android); ohne Gerät neutral „Smartphone“
 let geraetWort = 'Smartphone';
+let seitGewaehlt = '';   // „Aufnahmen ab“, wie zuletzt auf dieser Seite gewählt
 const kurzName = (name) => !name ? 'Smartphone' : /iphone/i.test(name) ? 'iPhone' : /ipad/i.test(name) ? 'iPad' : name.replace(/^Apple\s+/i, '');
 
 // Läuft gerade ein Import (gesteuert von dieser Seite)? Dann kein zweiter Start und Warnung beim Neuladen/Schließen.
@@ -221,7 +222,9 @@ export async function zeigeImport(inhalt, ctx) {
 
   const iz = info.iphone;
   if (zustand.lokal || iz.laeuft || iz.ende || (info.iphone_sicher && zustand.loeschenErlaubt)) {   // USB-Abruf nur am PC; Stand überall
-    const seit = el('input', { type: 'date', value: info.iphone_zuletzt || heute(30), max: heute(), 'aria-label': 'Aufnahmen ab' });
+    // Das gewählte Datum bleibt stehen, solange die Seite offen ist (auch während Abruf und Neuaufbau); erst beim Neuladen wieder vorbelegt
+    const seit = el('input', { type: 'date', value: seitGewaehlt || info.iphone_zuletzt || heute(30), max: heute(), 'aria-label': 'Aufnahmen ab',
+      onchange: () => { seitGewaehlt = seit.value; } });
     const stand = el('p', { class: 'hinweis klein', role: 'status' });
     // Ohne erkanntes Gerät: das zuletzt verwendete (auch Android), sonst neutral „Smartphone“
     const zuletzt = kurzName(info.smartphone_name);
@@ -229,6 +232,7 @@ export async function zeigeImport(inhalt, ctx) {
     else if (geraetWort === 'Smartphone') geraetWort = zuletzt;
     const knopf = el('button', { class: 'knopf', type: 'button', text: `🔌 Vom ${geraetWort} holen (USB)`, disabled: iz.laeuft,
       title: 'iPhone oder Android-Smartphone per Kabel', onclick: async () => {
+      seitGewaehlt = seit.value;
       try { await postJson('/api/eingang/iphone', { seit: seit.value }); zeigeImport(inhalt, ctx); }
       catch (e) { alert(e.message); }
     } });
