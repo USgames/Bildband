@@ -601,13 +601,16 @@ async function zeigeOrdner(pfad) {
   }
   if (d.ordner.length) {
     kinder.push(el('div', { class: 'karten' }, ...d.ordner.map((o) =>
-      karte('#/ordner/' + kodiere(o.pfad), o.name, o.anzahl ? anzahlText(o.anzahl) : 'leer', o.titel))));
+      karte('#/ordner/' + kodiere(o.pfad), o.name, (o.anzahl ? anzahlText(o.anzahl) : 'leer') + (o.import ? ' · Import-Ziel' : ''),
+        o.titel, o.import ? '📥' : '📁'))));
   }
   if (d.dateien.length) {
     if (d.ordner.length) kinder.push(el('h2', { class: 'abschnitt', text: `In diesem Ordner (${zahl(d.dateien.length)})` }));
     kinder.push(raster(d.dateien));
   }
-  if (!d.ordner.length && !d.dateien.length) kinder.push(el('p', { class: 'hinweis', text: 'Dieser Ordner ist leer.' }));
+  if (!d.ordner.length && !d.dateien.length) kinder.push(el('p', { class: 'hinweis', text: d.import
+    ? 'Noch leer. Hierher kommen neue Bilder beim Import, wenn du den Standard „In den Ordner Import“ lässt. Von hier sortierst du sie später mit „Verschieben …“ ein.'
+    : 'Dieser Ordner ist leer.' }));
   if (!pfad && zustand.papierkorb) kinder.push(el('p', { class: 'fuss' }, el('a', { class: 'knopf klein', href: '#/papierkorb', text: `🗑 Papierkorb (${zahl(zustand.papierkorb)})` })));
   inhalt.replaceChildren(...kinder);
 }

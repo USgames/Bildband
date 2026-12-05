@@ -538,9 +538,15 @@ class Handler(BaseHTTPRequestHandler):
             if was == 'ordner':
                 pfad = q.get('pfad', '').strip('\\')
                 kinder, anzahl = BAUM.holen(con)
-                if pfad and pfad not in anzahl: return self._fehler(404, 'Ordner unbekannt')
+                imp = eingang.IMPORT_ORDNER
+                if pfad and pfad not in anzahl and pfad != imp: return self._fehler(404, 'Ordner unbekannt')
                 unter = [{'name': k, 'pfad': f'{pfad}\\{k}' if pfad else k, 'anzahl': anzahl[f'{pfad}\\{k}' if pfad else k]}
                          for k in sorted(kinder.get(pfad, []), key=_ordner_sort)]
+                if not pfad:   # Standard-Importordner immer zuoberst, auch solange er auf der Platte noch nicht existiert
+                    i = next((u for u in unter if u['name'].lower() == imp.lower()), None)
+                    if i: unter.remove(i)
+                    else: i = {'name': imp, 'pfad': imp, 'anzahl': 0}
+                    i['import'] = True; unter.insert(0, i)
                 for u in unter:   # Titelbild: erstes Bild im Ordner oder darunter
                     r = con.execute("SELECT id FROM dateien WHERE (ordner=? OR ordner LIKE ? ESCAPE '|') ORDER BY typ='video', ordner, datum LIMIT 1",
                                     (u['pfad'], _like(u['pfad']))).fetchone()
@@ -548,7 +554,8 @@ class Handler(BaseHTTPRequestHandler):
                 dup = _dubletten_hashes(con); fav = tags.favoriten_hashes(con)
                 dat = [_datei_json(r, dup, fav) for r in con.execute(
                     "SELECT id, name, typ, datum, ordner, hash, dauer FROM dateien WHERE ordner=? ORDER BY datum IS NULL, datum DESC, name DESC", (pfad,))]
-                return self._json({'pfad': pfad, 'anzahl': anzahl.get(pfad, 0), 'ordner': unter, 'dateien': dat})
+                return self._json({'pfad': pfad, 'anzahl': anzahl.get(pfad, 0), 'ordner': unter, 'dateien': dat,
+                                   'import': pfad.lower() == imp.lower()})
             if was == 'zeitleiste':
                 jahre = {}
                 for r in con.execute('SELECT jahr, monat, COUNT(*) n FROM dateien GROUP BY jahr, monat ORDER BY jahr DESC, monat DESC'):
