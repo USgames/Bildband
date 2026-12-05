@@ -277,7 +277,7 @@ def _loeschen_lauf(zeilen):
         with open(liste, 'w', encoding='utf-8') as f:
             f.write('\n'.join(f"{z['ordner']}\t{z['name']}\t{z['groesse']}" for z in zeilen))
         proc = subprocess.Popen(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PS_LOESCHEN,
-                                 '-Liste', liste, '-Ziel', tmp],
+                                 '-Liste', liste, '-Ziel', tmp, '-Endungen', ','.join(sorted(index.BILD | index.VIDEO))],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         for zeile in proc.stdout:
             try: m = json.loads(zeile.decode('utf-8-sig').strip() or '{}')
@@ -288,6 +288,8 @@ def _loeschen_lauf(zeilen):
             elif art == 'fehler':
                 iphone_zustand['fehler'] = FEHLER.get(m.get('code'), m.get('code')).format(name=m.get('name', ''))
                 if m.get('code') == 'nicht_gefunden': iphone_zustand['fertig'] += 1
+            elif art == 'neben':   # .AAE o. Ä. ohne zugehöriges Bild mit entfernt (kein Bild, liegt nicht im Album)
+                iphone_zustand['schritt'] = f"Nebendateien aufräumen: {m.get('name')}"
             elif art == 'verschoben':
                 iphone_zustand['fertig'] += 1
                 z = nach_name.get((m.get('ordner'), m.get('name'))); p = m.get('pfad')

@@ -36,6 +36,8 @@ keine Cloud, keine Werbung und kein Tracking.
   - Sie landen zuerst in einem Eingang: auswählen, taggen, dann ins Album, auch nach Datum vorsortiert.
   - Standardziel ist der Ordner „Import“ 📥. Er steht in der Ordneransicht immer ganz oben, auch solange er noch leer ist; angelegt wird er erst beim ersten Import.
   - Doppeltes erkennt Bildband und importiert es nicht zweimal.
+  - Beim USB-Abruf holt Bildband nur Bilder und Videos. Nebendateien wie `.AAE` (Bearbeitungsdaten des iPhones) bleiben weg. Klemmt eine einzelne Datei, wird sie übersprungen und beim nächsten Abruf erneut versucht. Ist „Nach dem Import auf dem Smartphone löschen“ angehakt, entfernt Bildband auch Nebendateien, deren Bild nicht mehr auf dem Smartphone liegt.
+  - Hakt der USB-Abruf, geht es auch über den PC: siehe [Bilder vom PC importieren](#bilder-vom-pc-importieren).
   - „🔁 Ähnliche Serien finden“ schlägt Serienbilder vor: Aufnahmen, die kurz nacheinander entstanden und fast gleich aussehen. Das schärfste ist mit ★ markiert. „Doppler auswählen“ wählt die übrigen aus. Du kannst einzelne davon wieder abwählen und den Rest mit „🗄 Ins Archiv …“ nach `_Archiv\Duplikate\Serien` legen. Bildband schlägt nur vor; ohne deinen Klick passiert nichts. Archivierte Bilder erscheinen nicht im Album und kommen nicht in die Sicherung.
   - Das geht genauso für Ordner, die schon im Album liegen: **Ordner … → 🔁 Ähnliche Serien finden**.
   - **Sortierhilfe:** Im Ordner „Import“ teilt „🧭 Sortierhilfe“ die Bilder in Gruppen nach Tagen und Ausflügen (neue Gruppe nach mehr als 4 Stunden Pause). Jede Gruppe lässt sich mit einem Klick in einen Ordner verschieben. Liegen in einem Ordner schon Bilder von denselben Tagen, schlägt Bildband ihn vor.
@@ -52,6 +54,17 @@ keine Cloud, keine Werbung und kein Tracking.
 | ![Tags](docs/bilder/tags.png) | ![Tag-Dialog](docs/bilder/tag-dialog.jpg) | ![Handy](docs/bilder/handy.jpg) |
 
 *Die Bilder in den Screenshots sind gezeichnete Testbilder.*
+
+## Bilder vom PC importieren
+
+Hakt der Abruf per USB-Kabel immer wieder, kannst du die Bilder auch zuerst im Explorer vom Smartphone auf den PC kopieren und von dort importieren:
+
+1. **Ordner kopieren:** Kopiere die Ordner vom Smartphone in einen Ordner **außerhalb** des Albums, zum Beispiel `D:\Fotos vom Handy`. Kopierst du sie direkt in den Album-Ordner „Import“, laufen sie nicht durch den Eingang, und Bildband prüft sie nicht auf Doppelte.
+2. **Alle Dateien anzeigen:** Öffne diesen Ordner im Explorer und gib oben rechts im Suchfeld `*` ein. Der Explorer listet dann alle Dateien aus sämtlichen Unterordnern untereinander auf.
+3. **In Bildband übernehmen:** Markiere alle Dateien mit **Strg+A** und ziehe sie auf die Import-Seite von Bildband. Alternativ tippst du auf „Bilder hinzufügen …“ und wählst die Dateien dort aus.
+4. **Importieren:** Wähle die Bilder wie gewohnt im Eingang aus und tippe auf „Importieren …“.
+
+Bilder, die schon im Album liegen, erkennt Bildband an ihrem Inhalt und übernimmt sie nicht doppelt. Auf diesem Weg kann Bildband die Bilder allerdings nicht auf dem Smartphone löschen. Das erledigst du anschließend in der Fotos- bzw. Galerie-App. Dort landen sie zunächst im Papierkorb des Smartphones und lassen sich noch eine Weile wiederherstellen.
 
 ## Voraussetzungen
 

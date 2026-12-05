@@ -3,7 +3,13 @@
 # mit der Kopie im Album und entfernt die verschobene Datei erst dann. Es gibt also nie null Kopien.
 # Eingabe: -Liste = Textdatei, je Zeile "ordner<TAB>name<TAB>groesse"; -Ziel = leerer Ordner fuer die verschobenen Dateien.
 # Ausgabe: JSON-Zeilen (art = geraet | verschoben | fehler).
-param([string]$Liste, [string]$Ziel)
+param([string]$Liste, [string]$Ziel, [string]$Endungen)
+# Nebendateien (z. B. .AAE = Bearbeitungsdaten des iPhones) gehoeren zu einem Bild mit derselben Nummer (IMG_5154.HEIC,
+# IMG_E5154.JPG, IMG_5154.AAE, IMG_O5154.AAE). Sie werden mit entfernt, sobald im Ordner kein Bild/Video dieser Nummer mehr liegt.
+$medien = @{}
+foreach ($x in ($Endungen -split ',')) { if ($x) { $medien[$x.ToLower()] = 1 } }
+function Schluessel($name) { if ($name -match '^([A-Za-z]+)_[A-Z]?(\d+)') { return "$($Matches[1].ToUpper())_$($Matches[2])" }; return $null }
+$betroffen = @{}   # Ordner, in denen in diesem Lauf Bilder geloescht wurden (nur dort wird nach Nebendateien gesehen)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
@@ -33,6 +39,37 @@ function Finde($ordner, $name) {
 
 New-Item -ItemType Directory -Force -Path $Ziel | Out-Null
 $zielNs = $sh.NameSpace($Ziel)
+
+# Nebendateien ohne zugehoeriges Bild entfernen (gleiches Verfahren: auf den PC verschieben, dort wegwerfen).
+# Eigener Unterordner, damit die noch nicht gepruefte .teil-Datei des letzten Bildes nicht mit weggeraeumt wird.
+# Erfasst auch Reste frueherer Laeufe im selben Ordner (Bilder per USB geloescht, .AAE war liegen geblieben).
+function Nebendateien {
+    if ($medien.Count -eq 0) { return }
+    $nebenZiel = Join-Path $Ziel 'neben'
+    New-Item -ItemType Directory -Force -Path $nebenZiel | Out-Null
+    $nebenNs = $sh.NameSpace($nebenZiel)
+    foreach ($ordnerName in @($betroffen.Keys)) {
+        $o = $ordnerNach[$ordnerName]; if (-not $o) { continue }
+        $items = @($o.GetFolder.Items() | Where-Object { -not $_.IsFolder })
+        $noch = @{}
+        foreach ($it in $items) { if ($medien.ContainsKey([IO.Path]::GetExtension($it.Name).ToLower())) { $k = Schluessel $it.Name; if ($k) { $noch[$k] = 1 } } }
+        foreach ($it in $items) {
+            if ($medien.ContainsKey([IO.Path]::GetExtension($it.Name).ToLower())) { continue }
+            $k = Schluessel $it.Name
+            if (-not $k -or $noch.ContainsKey($k)) { continue }   # Bild dieser Nummer ist noch da: Nebendatei bleibt
+            $name = $it.Name
+            Get-ChildItem -LiteralPath $nebenZiel -File | Remove-Item -Force
+            try { $nebenNs.MoveHere($it, 20) } catch { }
+            $weg = $false
+            for ($i = 0; $i -lt 40; $i++) {
+                Start-Sleep -Milliseconds 250
+                if (-not (Finde $o $name)) { $weg = $true; break }
+            }
+            Get-ChildItem -LiteralPath $nebenZiel -File | Remove-Item -Force -ErrorAction SilentlyContinue
+            Melde @{ art = 'neben'; name = $name; geloescht = $weg }
+        }
+    }
+}
 foreach ($zeile in [IO.File]::ReadAllLines($Liste)) {
     if (-not $zeile) { continue }
     $ordnerName, $name, $groesse = $zeile -split "`t"
@@ -56,12 +93,14 @@ foreach ($zeile in [IO.File]::ReadAllLines($Liste)) {
             try { $st = [IO.File]::Open($f.FullName, 'Open', 'Read', 'None'); $st.Close(); $datei = $f; break } catch { }
         }
     }
-    if (-not $datei) { Melde @{ art = 'fehler'; code = 'verschieben'; name = $name }; exit 0 }
+    if (-not $datei) { Melde @{ art = 'fehler'; code = 'verschieben'; name = $name }; Nebendateien; exit 0 }
     # Ist die Datei auf dem iPhone wirklich weg? (MoveHere loescht erst nach dem Kopieren)
     $weg = $false
     for ($i = 0; $i -lt 40; $i++) { if (-not (Finde $o $name)) { $weg = $true; break }; Start-Sleep -Milliseconds 250 }
     $einzeln = Join-Path $Ziel ([guid]::NewGuid().ToString() + '.teil')
     Move-Item -LiteralPath $datei.FullName -Destination $einzeln
     Melde @{ art = 'verschoben'; pfad = $einzeln; ordner = $ordnerName; name = $name; geloescht = $weg }
-    if (-not $weg) { exit 0 }   # iPhone laesst Loeschen nicht zu: nicht weiter versuchen
+    if (-not $weg) { Nebendateien; exit 0 }   # iPhone laesst Loeschen nicht zu: nicht weiter versuchen
+    $betroffen[$ordnerName] = 1
 }
+Nebendateien
