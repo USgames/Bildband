@@ -17,6 +17,8 @@ BASIS_VIDEO = os.path.join('Videos', 'Eigene')
 MAX_GROESSE = 8 * 1024 ** 3
 PS_SKRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'iphone.ps1')
 PS_LOESCHEN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'iphone_loeschen.ps1')
+PS_GERAET = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'geraet_suchen.ps1')
+_geraet_cache = {'zeit': 0.0, 'name': None}
 
 # USB-Abruf: iPhone/iPad oder Android-Smartphone (Modus „Dateiübertragung“); 'geraet' = Name unter „Dieser PC“, z. B. „Galaxy S23“
 iphone_zustand = {'laeuft': False, 'art': 'holen', 'schritt': '', 'fertig': 0, 'gesamt': 0, 'neu': 0, 'geloescht': 0, 'fehler': None, 'ende': None, 'geraet': None}
@@ -300,6 +302,22 @@ def _loeschen_lauf(zeilen):
         con.close()
         print(f"Auf dem iPhone gelöscht: {iphone_zustand['geloescht']} von {len(zeilen)}", flush=True)
         iphone_zustand.update(laeuft=False, schritt='fertig', ende=time.strftime('%H:%M'))
+
+# ---------- Welches Smartphone ist angeschlossen? (nur für die Beschriftung) ----------
+def geraet_name():
+    """Name des angeschlossenen Smartphones unter „Dieser PC“ (z. B. „Apple iPhone“, „Galaxy S23“) oder None.
+    Höchstens alle 10 s neu nachsehen; während eines Abrufs den bekannten Namen nehmen statt die Shell zu stören."""
+    if iphone_zustand['laeuft']: return iphone_zustand.get('geraet')
+    if time.time() - _geraet_cache['zeit'] < 10: return _geraet_cache['name']
+    name = None
+    try:
+        r = subprocess.run(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PS_GERAET],
+                           capture_output=True, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        name = json.loads(r.stdout.decode('utf-8-sig').strip().splitlines()[-1] or '{}').get('name')
+    except (subprocess.SubprocessError, ValueError, IndexError, OSError):
+        name = None
+    _geraet_cache.update(zeit=time.time(), name=name)
+    return name
 
 # ---------- Vom iPhone holen (USB, Windows-Shell) ----------
 def iphone_holen(seit=None):

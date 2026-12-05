@@ -176,8 +176,12 @@ function loeschenKaestchen(titel) {
     postJson('/api/eingang/einstellung', { iphone_nach_import_loeschen: box.checked })
       .catch((e) => alert(`Einstellung nicht gespeichert: ${e.message}`));
   } });
-  return el('label', { class: 'import-kaestchen', title: titel }, box, el('span', { text: 'Nach dem Import auf dem Smartphone löschen' }));
+  return el('label', { class: 'import-kaestchen', title: titel }, box, el('span', { class: 'kaestchen-text', text: `Nach dem Import auf dem ${geraetWort} löschen` }));
 }
+
+// Angeschlossenes Gerät beim Namen nennen: „iPhone“, „iPad“ oder der Modellname (Android); ohne Gerät neutral „Smartphone“
+let geraetWort = 'Smartphone';
+const kurzName = (name) => !name ? 'Smartphone' : /iphone/i.test(name) ? 'iPhone' : /ipad/i.test(name) ? 'iPad' : name.replace(/^Apple\s+/i, '');
 
 // Läuft gerade ein Import (gesteuert von dieser Seite)? Dann kein zweiter Start und Warnung beim Neuladen/Schließen.
 let importLaeuft = false;
@@ -219,14 +223,18 @@ export async function zeigeImport(inhalt, ctx) {
   if (zustand.lokal || iz.laeuft || iz.ende || (info.iphone_sicher && zustand.loeschenErlaubt)) {   // USB-Abruf nur am PC; Stand überall
     const seit = el('input', { type: 'date', value: info.iphone_zuletzt || heute(30), max: heute(), 'aria-label': 'Aufnahmen ab' });
     const stand = el('p', { class: 'hinweis klein', role: 'status' });
-    const knopf = el('button', { class: 'knopf', type: 'button', text: '🔌 Vom Smartphone holen (USB)', disabled: iz.laeuft,
-      title: info.smartphone_name ? `Zuletzt verbunden: ${info.smartphone_name}` : 'iPhone oder Android-Smartphone per Kabel', onclick: async () => {
+    // Ohne erkanntes Gerät: das zuletzt verwendete (auch Android), sonst neutral „Smartphone“
+    const zuletzt = kurzName(info.smartphone_name);
+    if (iz.laeuft && iz.geraet) geraetWort = kurzName(iz.geraet);
+    else if (geraetWort === 'Smartphone') geraetWort = zuletzt;
+    const knopf = el('button', { class: 'knopf', type: 'button', text: `🔌 Vom ${geraetWort} holen (USB)`, disabled: iz.laeuft,
+      title: 'iPhone oder Android-Smartphone per Kabel', onclick: async () => {
       try { await postJson('/api/eingang/iphone', { seit: seit.value }); zeigeImport(inhalt, ctx); }
       catch (e) { alert(e.message); }
     } });
     // Aufräumen: alles, was per USB geholt wurde und sicher im Album liegt, auf dem iPhone löschen
     const aufraeumen = info.iphone_sicher && zustand.loeschenErlaubt && !iz.laeuft
-      ? el('button', { class: 'knopf gefahr', type: 'button', text: `🗑 Auf dem Smartphone löschen (${zahl(info.iphone_sicher)} sicher im Album) …`, onclick: async () => {
+      ? el('button', { class: 'knopf gefahr', type: 'button', text: `🗑 Auf dem ${geraetWort} löschen (${zahl(info.iphone_sicher)} sicher im Album) …`, onclick: async () => {
         if (!confirm(iphoneWarnung(info.iphone_sicher))) return;
         await iphoneLoeschenStarten(null); zeigeImport(inhalt, ctx);
       } }) : null;
@@ -270,6 +278,18 @@ export async function zeigeImport(inhalt, ctx) {
         zustand.loeschenErlaubt ? loeschenKaestchen('Gilt für den nächsten Import von Bildern, die per USB vom Smartphone geholt wurden') : null) : null,
       aufraeumen ? el('div', { class: 'import-iphone' }, aufraeumen) : null,
       el('div', { class: 'iphone-fortschritt' }, balken, prozent), stand].filter(Boolean));   // append würde null als Text „null“ zeigen
+    // Im Hintergrund nachsehen, welches Gerät angeschlossen ist, und die Knöpfe danach beschriften (dauert etwa 1 s)
+    if (zustand.lokal && !iz.laeuft) {
+      holeJson('/api/eingang/geraet').then(({ name }) => {
+        const wort = name ? kurzName(name) : zuletzt;
+        if (name && !iz.ende) stand.textContent = `${name} ist angeschlossen. Entsperrt lassen, dann „Vom ${wort} holen“. Geholt werden nur Aufnahmen, die Bildband noch nicht geholt hat.`;
+        if (wort === geraetWort) return;
+        geraetWort = wort;
+        knopf.textContent = `🔌 Vom ${wort} holen (USB)`;
+        if (aufraeumen) aufraeumen.textContent = `🗑 Auf dem ${wort} löschen (${zahl(info.iphone_sicher)} sicher im Album) …`;
+        for (const s of document.querySelectorAll('.import-kaestchen .kaestchen-text')) s.textContent = `Nach dem Import auf dem ${wort} löschen`;
+      }).catch(() => { /* ohne Antwort bleibt es bei „Smartphone“ */ });
+    }
   }
 
   // Ziehen & Ablegen am PC

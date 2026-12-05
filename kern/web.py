@@ -549,6 +549,8 @@ class Handler(BaseHTTPRequestHandler):
                     return self._fehler(409, str(e))
             if was == 'eingang/serien':   # optisch ähnliche Aufnahmen im Eingang (nur Vorschlag)
                 return self._json({'serien': serien.finden(con, eingang.pfad)})
+            if was == 'eingang/geraet':   # nur lesen: welches Smartphone hängt gerade per USB am PC?
+                return self._json({'name': eingang.geraet_name()})
             if was == 'ordner/serien':    # dasselbe für die Bilder direkt in einem Album-Ordner (läuft im Hintergrund)
                 pfad = q.get('pfad', '').strip('\\'); z = serien.album_zustand
                 if q.get('start') == '1' and not (z['laeuft'] and z['pfad'] == pfad):
