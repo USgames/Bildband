@@ -92,6 +92,7 @@ h2.abschnitt { font-size: 1rem; color: var(--text2); font-weight: 600; margin: 2
 .gruppe { background: var(--flaeche); border-radius: var(--radius); padding: 10px 12px 12px; }
 .gruppe-kopf { color: var(--text2); font-size: .9rem; margin-bottom: 4px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .link-knopf.gefahr { color: #ffb4ab; }
+.gruppe-aktionen { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 18px; }
 .dv-alle { margin: -4px 0 12px; }
 .gruppe-bilder { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 4px; max-width: 520px; }
 .gruppe .orte, .vb-dubletten ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: .9rem; }

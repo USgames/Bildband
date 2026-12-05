@@ -268,17 +268,24 @@ async function zeigeDubletten() {
   const { gruppen, hash } = await holeJson('/api/dubletten');
   const doppelt = gruppen.reduce((s, g) => s + (g.groesse || 0) * (g.dateien.length + g.archiv.length - 1), 0);
   const imAlbum = gruppen.filter((g) => g.dateien.length > 1).length;
+  const mitArchiv = gruppen.filter((g) => g.archiv.length).length;
   const kinder = [el('div', { class: 'titelzeile' }, el('h1', { text: 'Dubletten' }),
     el('span', { class: 'zahl', text: `${zahl(gruppen.length)} ${gruppen.length === 1 ? 'Gruppe' : 'Gruppen'} · ${mb(doppelt)} mehrfach belegt` }),
     el('span', { class: 'titel-knoepfe' },
       gruppen.length ? groessenSchalter() : null,
-      zustand.loeschenErlaubt && imAlbum ? el('a', { class: 'knopf klein gefahr', href: '#/dubletten/aufraeumen', text: 'Aufräumen …' }) : null,
+      zustand.loeschenErlaubt && imAlbum ? el('a', { class: 'knopf klein gefahr', href: '#/dubletten/aufraeumen', text: 'Im Album aufräumen …' }) : null,
+      zustand.loeschenErlaubt && mitArchiv ? el('a', { class: 'knopf klein gefahr', href: '#/dubletten/archiv', text: 'Archiv-Kopien aufräumen …' }) : null,
       el('a', { class: 'knopf klein', href: '#/papierkorb', text: '🗑 Papierkorb' })))];
-  if (gruppen.length) kinder.push(el('p', { class: 'hinweis klein', text: imAlbum
-    ? `${zahl(imAlbum)} ${imAlbum === 1 ? 'Gruppe hat' : 'Gruppen haben'} mehrere Kopien im Album. Tippe beim richtigen Speicherort auf „nur dieses behalten“ – die anderen Kopien kommen in den Papierkorb. ` +
-      '„Aufräumen …“ erledigt das für alle Gruppen auf einmal (mit Vorschau). ' +
-      'Kopien, die nur im Archiv liegen, bleiben unberührt.'
-    : 'Jede Dublette liegt nur einmal im Album, die übrigen Kopien im Archiv. Im Album gibt es nichts aufzuräumen.' }));
+  if (gruppen.length) {
+    const teile = [imAlbum
+      ? `${zahl(imAlbum)} ${imAlbum === 1 ? 'Gruppe hat' : 'Gruppen haben'} mehrere Kopien im Album. Tippe beim richtigen Speicherort auf „nur dieses behalten“ – die anderen Kopien kommen in den Papierkorb. ` +
+        '„Im Album aufräumen …“ erledigt das für alle Gruppen auf einmal (mit Vorschau).'
+      : 'Jede Dublette liegt nur einmal im Album. Im Album gibt es nichts aufzuräumen.'];
+    if (mitArchiv) teile.push(`${zahl(mitArchiv)} ${mitArchiv === 1 ? 'Gruppe hat' : 'Gruppen haben'} zusätzlich Kopien im Archiv (_Archiv\\Duplikate). ` +
+      '„Archiv-Kopie löschen“ bzw. „Archiv-Kopien aufräumen …“ legt nur diese Kopien in den Papierkorb, die Datei im Album bleibt. ' +
+      '„im Album löschen“ trifft dagegen die Datei im Album.');
+    kinder.push(el('p', { class: 'hinweis klein', text: teile.join(' ') }));
+  }
   if (hash.laeuft) {
     kinder.push(el('p', { class: 'hinweis klein', text: `Die Fingerabdrücke werden noch berechnet (${zahl(hash.fertig)} von ${zahl(hash.gesamt)} Dateien). ` +
       'Die Liste ist deshalb noch unvollständig.' }));
@@ -302,22 +309,30 @@ async function zeigeDubletten() {
             const andere = g.dateien.filter((x) => x.id !== d.id);
             if (await loeschen(andere.map((x) => x.id), andere.length === 1 ? 'Die andere Kopie' : `Die ${andere.length} anderen Kopien`, { nachher: neuLaden })) neuLaden();
           } }) : null)),
-        ...g.archiv.slice(0, 3).map((rel) => el('li', { class: 'archiv', title: 'liegt im Archiv (wird nicht im Album angezeigt)', text: rel })));
+        ...g.archiv.slice(0, 3).map((a) => el('li', { class: 'archiv', title: 'liegt im Archiv (wird nicht im Album angezeigt)', text: a.r })));
       if (g.archiv.length > 3) {
         const rest = g.archiv.slice(3);
         const li = el('li', {}, el('button', { class: 'link-knopf', type: 'button', text: `+ ${zahl(rest.length)} weitere im Archiv anzeigen`,
-          onclick: () => li.replaceWith(...rest.map((rel) => el('li', { class: 'archiv', text: rel }))) }));
+          onclick: () => li.replaceWith(...rest.map((a) => el('li', { class: 'archiv', text: a.r }))) }));
         orte.append(li);
       }
+      const albumText = g.dateien.map((d) => (d.o ? d.o + '\\' : '') + d.n).join('\n');
+      const archivText = g.archiv.map((a) => a.r).join('\n');
       frag.append(el('section', { class: 'gruppe' },
         el('div', { class: 'gruppe-kopf' }, el('span', { text: `${n}× · je ${mb(g.groesse || 0)}` }),
-          zustand.loeschenErlaubt ? el('button', { class: 'link-knopf gefahr', type: 'button',
-            text: g.dateien.length > 1 ? `alle ${g.dateien.length} im Album löschen` : 'löschen', onclick: async () => {
-              const beschr = g.dateien.length > 1
-                ? `Alle ${g.dateien.length} Kopien\n\n` + g.dateien.map((d) => (d.o ? d.o + '\\' : '') + d.n).join('\n') + '\n\n'
-                : `„${(g.dateien[0].o ? g.dateien[0].o + '\\' : '') + g.dateien[0].n}“`;
-              if (await loeschen(g.dateien.map((d) => d.id), beschr, { nachher: neuLaden })) neuLaden();
-            } }) : null),
+          zustand.loeschenErlaubt ? el('span', { class: 'gruppe-aktionen' },
+            g.archiv.length ? el('button', { class: 'link-knopf gefahr', type: 'button',
+              text: g.archiv.length > 1 ? `${g.archiv.length} Archiv-Kopien löschen` : 'Archiv-Kopie löschen', onclick: async () => {
+                const beschr = (g.archiv.length > 1 ? `Die ${g.archiv.length} Archiv-Kopien` : 'Die Archiv-Kopie') + `\n\n${archivText}\n\n` +
+                  `Im Album bleibt:\n${albumText}\n\n`;
+                if (await loeschen([], beschr, { archiv: g.archiv.map((a) => a.w), nurMitAlbum: true, nachher: neuLaden })) neuLaden();
+              } }) : null,
+            el('button', { class: 'link-knopf gefahr', type: 'button',
+              text: g.dateien.length > 1 ? `alle ${g.dateien.length} im Album löschen` : 'im Album löschen', onclick: async () => {
+                const beschr = (g.dateien.length > 1 ? `Alle ${g.dateien.length} Kopien im Album` : 'Die Datei im Album') + `\n\n${albumText}\n\n` +
+                  (g.archiv.length ? `Danach liegt der Inhalt nur noch im Archiv (wird im Album nicht angezeigt):\n${archivText}\n\n` : '');
+                if (await loeschen(g.dateien.map((d) => d.id), beschr, { nachher: neuLaden })) neuLaden();
+              } })) : null),
         el('div', { class: 'gruppe-bilder' }, ...g.dateien.map((_, i) => kachel(g.dateien, i))),
         orte));
     }
@@ -590,6 +605,41 @@ async function zeigeAufraeumen() {
       ...b.weg.map((w) => el('div', { class: 'weg', text: '→ Papierkorb: ' + pfadText(w) }))))));
 }
 
+// ---------- Archiv-Kopien aufräumen ----------
+// Kopien in _Archiv\Duplikate, deren Inhalt auch im Album liegt, in den Papierkorb. Die Datei im Album bleibt immer.
+async function zeigeArchivAufraeumen() {
+  setzeReiter('dubletten');
+  setzePfad([{ name: 'Dubletten', href: '#/dubletten' }, { name: 'Archiv-Kopien aufräumen' }]);
+  const v = await holeJson('/api/dubletten/archiv');
+  const pfadText = (d) => (d.o ? d.o + '\\' : '') + d.n;
+  const kopien = (n) => `${zahl(n)} ${n === 1 ? 'Archiv-Kopie' : 'Archiv-Kopien'}`;
+  if (!v.dateien) { inhalt.replaceChildren(titel('Archiv-Kopien aufräumen'), el('p', { class: 'hinweis', text: 'Im Archiv liegen keine Kopien von Dateien aus dem Album.' })); return; }
+  const los = el('button', { class: 'knopf gefahr', type: 'button', text: `${kopien(v.dateien)} in den Papierkorb`, onclick: async () => {
+    if (!await jaNein('Archiv-Kopien aufräumen?',
+      `${kopien(v.dateien)} (${mb(v.bytes)}) kommen in den Papierkorb. Von jeder Datei bleibt die Kopie im Album erhalten. ` +
+      'Bildband prüft das vor jeder Datei noch einmal. Platz wird erst frei, wenn du danach den Papierkorb leerst.', 'Ja, aufräumen')) return;
+    los.disabled = true; let ok = 0; const fehler = [];
+    for (let i = 0; i < v.wids.length; i += 200) {
+      los.textContent = `Wird aufgeräumt … ${zahl(i)} / ${zahl(v.wids.length)}`;
+      try { const e = await postJson('/api/loeschen', { ids: [], archiv: v.wids.slice(i, i + 200), nur_mit_album: true }); ok += e.ok; fehler.push(...e.fehler); }
+      catch (e) { fehler.push(e.message); break; }
+    }
+    meldung(`${kopien(ok)} in den Papierkorb verschoben.`);
+    if (fehler.length) alert(`${zahl(fehler.length)} Archiv-Kopien wurden nicht verschoben:\n\n` + fehler.slice(0, 10).join('\n'));
+    location.hash = '#/dubletten';
+  } });
+  inhalt.replaceChildren(titel('Archiv-Kopien aufräumen'),
+    el('p', { text: `Im Archiv (_Archiv\\Duplikate) liegen ${kopien(v.dateien)} (${mb(v.bytes)}) von Dateien, die auch im Album liegen. ` +
+      'Sie kommen in den Papierkorb. Die Datei im Album bleibt jeweils erhalten.' }),
+    el('p', { class: 'hinweis klein', text: 'Archiv-Kopien, zu denen es im Album keine Datei gibt, bleiben unberührt. ' +
+      'Aus dem Papierkorb lässt sich alles wiederherstellen. Den Platz auf der Platte gibt erst „Papierkorb leeren“ frei.' }),
+    el('div', { class: 'titel-knoepfe' }, los, el('a', { class: 'knopf', href: '#/dubletten', text: 'Abbrechen' })),
+    el('h2', { class: 'abschnitt', text: 'Vorschau: die größten Kopien' }),
+    el('ul', { class: 'vorschlag' }, ...v.beispiele.map((b) => el('li', {},
+      el('div', { class: 'behalten', text: '✓ bleibt im Album: ' + pfadText(b.behalten) }),
+      el('div', { class: 'weg', text: `→ Papierkorb: ${b.weg} (${mb(b.g || 0)})` })))));
+}
+
 // ---------- Papierkorb ----------
 // Sicherheitsabfrage mit großen Knöpfen JA / NEIN; „Nein“ ist vorausgewählt, Esc oder Tippen daneben heißt Nein
 function jaNein(ueberschrift, text, jaText = 'Ja') {
@@ -838,6 +888,7 @@ async function route(_e, { oben = true } = {}) {
     if (art === 'import') await zeigeImport(inhalt, { setzePfad, setzeReiter, ordnerWaehlen, ordnerHref, aktualisiereZaehler: importZaehler, letzterOrdner: () => letzterOrdner });
     else if (art === 'zeit') await zeigeZeit(rest[0] || null, rest[1] ? +rest[1] : null);
     else if (art === 'dubletten' && rest[0] === 'aufraeumen') await zeigeAufraeumen();
+    else if (art === 'dubletten' && rest[0] === 'archiv') await zeigeArchivAufraeumen();
     else if (art === 'dubletten') await zeigeDubletten();
     else if (art === 'papierkorb') await zeigePapierkorb();
     else if (art === 'sicherung') await zeigeSicherung(inhalt, { el, setzePfad, setzeReiter });

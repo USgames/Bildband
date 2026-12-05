@@ -27,7 +27,7 @@ export function meldung(text, knopf = null) {
 const dateienText = (n) => `${n.toLocaleString('de-DE')} ${n === 1 ? 'Datei' : 'Dateien'}`;
 
 /** Fragt nach und verschiebt die Dateien in den Papierkorb. Liefert das Ergebnis ({ok, fehler, pids}), wenn etwas gelöscht wurde, sonst false. */
-export async function loeschen(ids, beschreibung, { nachfragen = true, nachher = () => {}, archiv = [] } = {}) {
+export async function loeschen(ids, beschreibung, { nachfragen = true, nachher = () => {}, archiv = [], nurMitAlbum = false } = {}) {
   if (!ids.length && !archiv.length) return false;
   if (!zustand.loeschenErlaubt) { alert('Löschen ist abgeschaltet.'); return false; }
   const b = beschreibung.trimEnd();
@@ -35,7 +35,7 @@ export async function loeschen(ids, beschreibung, { nachfragen = true, nachher =
   if (nachfragen && !confirm(`${frage}\n\n` +
     'Die Dateien kommen nach „_Archiv\\Papierkorb“ im Album-Ordner und lassen sich in Bildband wiederherstellen.')) return false;
   let erg;
-  try { erg = await postJson('/api/loeschen', { ids, archiv }); }
+  try { erg = await postJson('/api/loeschen', { ids, archiv, nur_mit_album: nurMitAlbum }); }
   catch (e) { alert('Löschen fehlgeschlagen: ' + e.message); return false; }
   if (erg.fehler.length) alert(`${erg.fehler.length} Datei(en) konnten nicht verschoben werden:\n\n` + erg.fehler.slice(0, 10).join('\n'));
   if (erg.ok) {

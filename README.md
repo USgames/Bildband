@@ -20,7 +20,7 @@ keine Cloud, keine Werbung und kein Tracking.
   - Viele Bilder lassen sich auf einmal taggen.
   - Nach Tags filterst du über alle Ordner hinweg, auch kombiniert, z. B. „Urlaub + Berge“.
   - Das ♥ markiert Favoriten.
-- **Dubletten:** Gleiche Bilder erkennt Bildband am Inhalt (SHA-256), auch wenn sie anders heißen. Die Ansicht zeigt alle Speicherorte und räumt auf Wunsch auf.
+- **Dubletten:** Gleiche Bilder erkennt Bildband am Inhalt (SHA-256), auch wenn sie anders heißen. Die Ansicht zeigt alle Speicherorte und räumt auf Wunsch auf: „Im Album aufräumen …“ behält je Inhalt eine Datei im Album. „Archiv-Kopien aufräumen …“ legt Kopien aus `_Archiv\Duplikate` in den Papierkorb, deren Inhalt auch im Album liegt. Die Datei im Album bleibt dabei immer erhalten.
 - **Umzugsfest:** Tags und Favoriten hängen am Inhalt der Datei, nicht am Pfad. Verschiebst oder benennst du eine Datei im Explorer um, bleibt alles erhalten.
 - **Änderungen im Explorer:** Bildband liest das Album bei jedem Start neu ein. Hast du bei laufendem Bildband Dateien hineinkopiert, verschoben oder gelöscht, holt **Ordner … → ⟳ Neu einlesen** sie sofort nach. Unveränderte Dateien werden dabei übersprungen.
 - **Papierkorb:** Löschen verschiebt nur in `_Archiv\Papierkorb` im Album-Ordner. Von dort lässt sich alles wiederherstellen. Endgültig gelöscht wird nur mit „Papierkorb leeren“, nach zwei Rückfragen. Die Dateien landen dann nicht im Windows-Papierkorb.

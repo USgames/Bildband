@@ -330,7 +330,7 @@ class Handler(BaseHTTPRequestHandler):
                     if weg == '/api/loeschen':
                         erg = papierkorb.loeschen(con, self.album, ids)
                         if archiv:   # Kopien aus _Archiv\Duplikate (nur auf ausdrücklichen Wunsch)
-                            e2 = papierkorb.loeschen_archiv(con, self.album, archiv)
+                            e2 = papierkorb.loeschen_archiv(con, self.album, archiv, nur_mit_album=bool(daten.get('nur_mit_album')))
                             erg['ok'] += e2['ok']; erg['fehler'] += e2['fehler']; erg['pids'] += e2['pids']
                     else:
                         erg = papierkorb.wiederherstellen(con, self.album, ids)
@@ -518,6 +518,19 @@ class Handler(BaseHTTPRequestHandler):
                                    'bytes': sum((x['behalten']['groesse'] or 0) * len(x['weg']) for x in v),
                                    'ids': [d['id'] for x in v for d in x['weg']],
                                    'beispiele': [{'behalten': kurz(x['behalten']), 'weg': [kurz(d) for d in x['weg']]} for x in v[:30]]})
+            if was == 'dubletten/archiv':
+                # Archiv-Kopien (_Archiv\Duplikate), deren Inhalt auch im Album liegt: können weg, das Album behält seine Datei
+                im_album = {}
+                for r in con.execute('SELECT id, ordner, name, hash FROM dateien WHERE hash IS NOT NULL ORDER BY rel'):
+                    im_album.setdefault(r['hash'], r)
+                weg = [r for r in con.execute('SELECT rowid, rel, groesse, hash FROM weitere WHERE hash IS NOT NULL ORDER BY groesse DESC, rel')
+                       if r['hash'] in im_album]
+                beispiele = []
+                for r in weg[:30]:
+                    a = im_album[r['hash']]
+                    beispiele.append({'behalten': {'id': a['id'], 'o': a['ordner'], 'n': a['name']}, 'weg': r['rel'], 'g': r['groesse']})
+                return self._json({'dateien': len(weg), 'bytes': sum(r['groesse'] or 0 for r in weg),
+                                   'wids': [r['rowid'] for r in weg], 'beispiele': beispiele})
             if was == 'ordner':
                 pfad = q.get('pfad', '').strip('\\')
                 kinder, anzahl = BAUM.holen(con)
@@ -559,11 +572,11 @@ class Handler(BaseHTTPRequestHandler):
                     if r['hash'] in dup:
                         g = gruppen.setdefault(r['hash'], {'groesse': r['groesse'], 'dateien': [], 'archiv': []})
                         g['dateien'].append(_datei_json(r))
-                for r in con.execute('SELECT rel, hash FROM weitere WHERE hash IS NOT NULL'):
-                    if r['hash'] in gruppen: gruppen[r['hash']]['archiv'].append(r['rel'])
+                for r in con.execute('SELECT rowid, rel, hash FROM weitere WHERE hash IS NOT NULL'):
+                    if r['hash'] in gruppen: gruppen[r['hash']]['archiv'].append({'w': r['rowid'], 'r': r['rel']})
                 liste = sorted(gruppen.values(), key=lambda g: -(g['groesse'] or 0) * (len(g['dateien']) + len(g['archiv']) - 1))
                 for g in liste:
-                    g['dateien'].sort(key=lambda d: (d['o'], d['n'])); g['archiv'].sort()
+                    g['dateien'].sort(key=lambda d: (d['o'], d['n'])); g['archiv'].sort(key=lambda a: a['r'])
                 return self._json({'gruppen': liste, 'hash': index.hash_zustand})
             m = re.fullmatch(r'datei/(\d+)', was)
             if m:

@@ -69,12 +69,17 @@ def _typ(name):
     from .index import VIDEO
     return 'video' if os.path.splitext(name)[1].lower() in VIDEO else 'bild'
 
-def loeschen_archiv(con, album, wids):
-    """Kopien aus _Archiv\\Duplikate (Tabelle 'weitere', per Zeilennummer) in den Papierkorb verschieben."""
+def loeschen_archiv(con, album, wids, nur_mit_album=False):
+    """Kopien aus _Archiv\\Duplikate (Tabelle 'weitere', per Zeilennummer) in den Papierkorb verschieben.
+    nur_mit_album: nur, wenn derselbe Inhalt (Hash) als Datei im Album liegt und dort auch wirklich vorhanden ist."""
     erg = {'ok': 0, 'fehler': [], 'pids': []}
     for wid in wids:
         r = con.execute('SELECT rowid, * FROM weitere WHERE rowid=?', (int(wid),)).fetchone()
         if not r: erg['fehler'].append(f'Archiv-Kopie {wid} ist nicht (mehr) bekannt.'); continue
+        if nur_mit_album:
+            treffer = [a['rel'] for a in con.execute('SELECT rel FROM dateien WHERE hash=?', (r['hash'],))] if r['hash'] else []
+            if not any(os.path.isfile(_im_album(album, rel)) for rel in treffer):
+                erg['fehler'].append(f"{r['name']}: keine Kopie im Album gefunden – Archiv-Kopie bleibt"); continue
         try:
             quelle = _im_album(album, r['rel'])
             if not os.path.isfile(quelle): raise FileNotFoundError('Datei ist nicht mehr vorhanden')
