@@ -39,6 +39,9 @@ function Finde($ordner, $name) {
 
 New-Item -ItemType Directory -Force -Path $Ziel | Out-Null
 $zielNs = $sh.NameSpace($Ziel)
+# Fehlerdialoge des Explorers schliessen, sonst haengt MoveHere ewig (siehe geraet.ps1)
+$wache = [hashtable]::Synchronized(@{ n = 0 })
+[void](Starte-Dialogwache $wache)
 
 # Nebendateien ohne zugehoeriges Bild entfernen (gleiches Verfahren: auf den PC verschieben, dort wegwerfen).
 # Eigener Unterordner, damit die noch nicht gepruefte .teil-Datei des letzten Bildes nicht mit weggeraeumt wird.
@@ -80,10 +83,12 @@ foreach ($zeile in [IO.File]::ReadAllLines($Liste)) {
     if ((Eigenschaft $it 'System.Size') -ne $groesse) { Melde @{ art = 'fehler'; code = 'nicht_gefunden'; name = $name; weiter = $true }; continue }
 
     Get-ChildItem -LiteralPath $Ziel -File | Remove-Item -Force
+    $dialogeVorher = $wache.n
     $zielNs.MoveHere($it, 20)   # 4 = ohne Fortschrittsfenster, 16 = ohne Rueckfragen
     $datei = $null; $nullSeit = 0; $letzte = -1; $ruhig = 0
     for ($i = 0; $i -lt 2400; $i++) {
         Start-Sleep -Milliseconds 250
+        if ($wache.n -ne $dialogeVorher) { break }   # Kopierfehler gemeldet: abbrechen, nichts als geloescht melden
         $f = Get-ChildItem -LiteralPath $Ziel -File | Select-Object -First 1
         $laenge = if ($f) { $f.Length } else { 0 }
         if ($laenge -eq 0) { $nullSeit++; if ($nullSeit -ge 120) { break }; continue }

@@ -201,7 +201,8 @@ function loeschenKaestchen(titel) {
 // Angeschlossenes Gerät beim Namen nennen: „iPhone“, „iPad“ oder der Modellname (Android); ohne Gerät neutral „Smartphone“
 let geraetWort = 'Smartphone';
 let seitGewaehlt = '';   // „Aufnahmen ab“, wie zuletzt auf dieser Seite gewählt
-const kurzName = (name) => !name ? 'Smartphone' : /iphone/i.test(name) ? 'iPhone' : /ipad/i.test(name) ? 'iPad' : name.replace(/^Apple\s+/i, '');
+// Allgemeine Treibernamen (Android ohne Modellnamen: „MTP-USB-Gerät“, „MTP USB Device“) → neutral „Smartphone“
+const kurzName = (name) => !name || /\bMTP\b|USB-Ger|USB Device/i.test(name) ? 'Smartphone' : /iphone/i.test(name) ? 'iPhone' : /ipad/i.test(name) ? 'iPad' : name.replace(/^Apple\s+/i, '');
 
 // Läuft gerade ein Import (gesteuert von dieser Seite)? Dann kein zweiter Start und Warnung beim Neuladen/Schließen.
 let importLaeuft = false;

@@ -70,17 +70,22 @@ Melde @{ art = 'gesamt'; n = $neu.Count }
 $tmp = Join-Path $Ziel 'kopie'
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $tmpNs = $sh.NameSpace($tmp)
+# Fehlerdialoge des Explorers (z. B. Android: "Der angeforderte Wert kann nicht ermittelt werden") sonst haengt CopyHere ewig
+$wache = [hashtable]::Synchronized(@{ n = 0 })
+[void](Starte-Dialogwache $wache)
 $fehlerFolge = 0   # mehrere Fehlschlaege hintereinander: Geraet gesperrt oder getrennt -> abbrechen; ein einzelner: ueberspringen
 foreach ($e in $neu) {
     $it = $e.item
     Get-ChildItem -LiteralPath $tmp -File | Remove-Item -Force
     $mtime = $null
     if ($e.datum) { try { $mtime = [double]([DateTimeOffset]$e.datum).ToUnixTimeSeconds() } catch { } }
+    $dialogeVorher = $wache.n
     $tmpNs.CopyHere($it, 20)   # 4 = ohne Fortschrittsfenster, 16 = ohne Rueckfragen
     # Kopieren laeuft asynchron: warten, bis die Datei vollstaendig ist (Groesse erreicht oder stabil)
     $datei = $null; $letzte = -1; $ruhig = 0; $nullSeit = 0
     for ($i = 0; $i -lt 2400; $i++) {   # hoechstens 10 Minuten (grosse Videos)
         Start-Sleep -Milliseconds 250
+        if ($wache.n -ne $dialogeVorher) { break }   # Windows meldete einen Kopierfehler: diese Datei ueberspringen
         $f = Get-ChildItem -LiteralPath $tmp -File | Select-Object -First 1
         $laenge = if ($f) { $f.Length } else { 0 }
         if ($laenge -eq 0) {
