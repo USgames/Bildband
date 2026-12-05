@@ -8,6 +8,8 @@ keine Cloud, keine Werbung und kein Tracking.
 
 📖 Projektseite mit Bildern: **https://usgames.github.io/Bildband/**
 
+🆕 Was ist neu? Siehe die **[Änderungsliste](CHANGELOG.md)**.
+
 ![Ordneransicht](docs/bilder/ordner.png)
 
 ## Funktionen
@@ -131,6 +133,10 @@ kern/                    Server (Python, nur Standardbibliothek + OpenCV/NumPy)
 web/                     Oberfläche: HTML, CSS, JavaScript (ES-Module, ohne Framework und ohne Build)
 docs/                    Projektseite (GitHub Pages)
 ```
+
+## Änderungen
+
+Was neu ist und was sich verbessert hat, steht in der [Änderungsliste](CHANGELOG.md).
 
 ## Lizenz
 
