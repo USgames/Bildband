@@ -17,7 +17,7 @@ export async function zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson,
   clearTimeout(uhr);
   const daten = await holeJson('/api/karte');
   const stand = el('p', { class: 'hinweis klein', role: 'status' });
-  const flaeche = el('div', { class: 'karte', tabindex: '0', 'aria-label': 'Karte. Ziehen verschiebt, Mausrad oder + / − zoomt.' });
+  const flaeche = el('div', { class: 'landkarte', tabindex: '0', 'aria-label': 'Karte. Ziehen verschiebt, Mausrad oder + / − zoomt.' });
   const kacheln = el('div', { class: 'karte-kacheln' });
   const marken = el('div', { class: 'karte-marken' });
   const plus = el('button', { type: 'button', class: 'karte-zoom', 'aria-label': 'Hineinzoomen', text: '+' });

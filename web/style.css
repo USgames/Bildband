@@ -317,10 +317,11 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .such-ordner .knopf { text-decoration: none; color: var(--text); display: inline-flex; align-items: center; }
 
 /* An diesem Tag */
-.heute { margin: 0 0 18px; }
-.heute-kopf { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.heute-kopf .abschnitt { margin: 0; }
-.heute-kopf .knopf { margin-left: auto; text-decoration: none; color: var(--text); display: inline-flex; align-items: center; }
+.heute { margin: 24px 0 18px; }
+.heute-kopf { display: flex; align-items: center; gap: 12px; }
+.heute-kopf .abschnitt { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heute-alle { margin-left: auto; flex: none; min-height: 44px; display: inline-flex; align-items: center; color: var(--akzent); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.heute-alle:hover { text-decoration: underline; }
 .heute-reihe { display: grid; grid-auto-flow: column; grid-auto-columns: 132px; gap: 6px; overflow-x: auto; padding: 8px 0 4px;
   scrollbar-width: thin; scroll-snap-type: x proximity; }
 .heute-reihe .kachel { scroll-snap-align: start; }
@@ -341,9 +342,9 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .vorschlag-knopf { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Karte */
-.karte { position: relative; height: min(62vh, 620px); min-height: 320px; overflow: hidden; border-radius: var(--radius);
+.landkarte { position: relative; height: min(62vh, 620px); min-height: 320px; overflow: hidden; border-radius: var(--radius);
   background: #2a2f37; touch-action: none; user-select: none; cursor: grab; outline: none; }
-.karte:active { cursor: grabbing; }
+.landkarte:active { cursor: grabbing; }
 .karte-kacheln, .karte-marken { position: absolute; inset: 0; }
 .karte-kachel { position: absolute; left: 0; top: 0; width: 256px; height: 256px; filter: brightness(.82) saturate(.85); }
 .karte-kachel.fehlt { visibility: hidden; }

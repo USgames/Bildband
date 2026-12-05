@@ -36,6 +36,25 @@ def an_diesem_tag(con, heute=None):
                            AND NOT (substr(datum, 9, 2)='01' AND substr(datum, 12)='00:00:00')
                            ORDER BY datum DESC""", (md, heute.year)).fetchall()
 
+def rueckblick(con, heute=None, spanne=366):
+    """Je früherem Jahr genau eine Aufnahme, möglichst vom heutigen Kalendertag, sonst die zeitlich nächste aus demselben
+    Jahr (Fotos vor Videos). Von „vor 1 Jahr“ bis zur ältesten Aufnahme; nur Jahre ganz ohne Aufnahme fehlen."""
+    heute = heute or datetime.date.today()
+    erstes = con.execute("SELECT MIN(jahr) FROM dateien WHERE jahr > 1900").fetchone()[0]
+    if not erstes: return []
+    ergebnis = []
+    for jahr in range(heute.year - 1, erstes - 1, -1):
+        try: ziel = heute.replace(year=jahr)
+        except ValueError: ziel = heute.replace(year=jahr, day=28)   # 29. Februar
+        von = max(ziel - datetime.timedelta(days=spanne), datetime.date(jahr, 1, 1))   # nicht ins Nachbarjahr greifen
+        bis = min(ziel + datetime.timedelta(days=spanne + 1), datetime.date(jahr + 1, 1, 1))
+        r = con.execute(f"""SELECT {FELDER} FROM dateien WHERE datum >= ? AND datum < ?
+                            AND NOT (substr(datum, 9, 2)='01' AND substr(datum, 12)='00:00:00')
+                            ORDER BY abs(julianday(substr(datum, 1, 10)) - julianday(?)), typ != 'bild', datum LIMIT 1""",
+                        (von.isoformat(), bis.isoformat(), ziel.isoformat())).fetchone()
+        if r: ergebnis.append(r)
+    return ergebnis
+
 def sortierhilfe(con, pfad, luecke_stunden=4):
     """Dateien direkt in `pfad` (z. B. „Import“) zu Ereignissen gruppieren: neue Gruppe, wenn zwischen zwei Aufnahmen
     mehr als `luecke_stunden` liegen. Je Gruppe Vorschläge für Ordner, in denen schon Bilder von denselben Tagen liegen."""

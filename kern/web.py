@@ -561,6 +561,9 @@ class Handler(BaseHTTPRequestHandler):
             if was == 'andiesemtag':
                 dup = _dubletten_hashes(con); fav = tags.favoriten_hashes(con)
                 return self._json([_datei_json(r, dup, fav) for r in suche.an_diesem_tag(con)])
+            if was == 'rueckblick':
+                dup = _dubletten_hashes(con); fav = tags.favoriten_hashes(con)
+                return self._json([_datei_json(r, dup, fav) for r in suche.rueckblick(con)])
             if was == 'sortierhilfe':
                 dup = _dubletten_hashes(con); fav = tags.favoriten_hashes(con)
                 gr = suche.sortierhilfe(con, q.get('pfad', eingang.IMPORT_ORDNER).strip('\\'))

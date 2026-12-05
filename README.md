@@ -14,7 +14,7 @@ keine Cloud, keine Werbung und kein Tracking.
 
 - **Ordner und Zeitleiste:** Das Album zeigt deine Ordnerstruktur mit Titelbildern oder alle Aufnahmen nach Jahr und Monat (Datum aus EXIF, Dateiname oder Ordnername).
 - **Suche:** Die Lupe oben sucht frei in Ordnernamen, Dateinamen, Tags, Jahren und Monaten. Mehrere Wörter grenzen ein, z. B. „Bremen 2019“ oder „Urlaub Mai“.
-- **An diesem Tag:** Auf der Startseite zeigt ein Streifen Aufnahmen vom selben Tag aus früheren Jahren („vor 3 Jahren“).
+- **An diesem Tag:** Auf der Startseite zeigt ein Streifen je früherem Jahr ein Bild, von „vor 1 Jahr“ bis zur ältesten Aufnahme. Gibt es in einem Jahr keins vom heutigen Tag, nimmt Bildband das zeitlich nächste aus diesem Jahr (das Datum steht dann dabei). „Alle …“ zeigt alle Aufnahmen genau von diesem Kalendertag.
 - **Karte:** Der Reiter „Karte“ zeigt alle Aufnahmen mit GPS-Position auf einer OpenStreetMap-Karte. Nahe beieinander liegende Aufnahmen werden zusammengefasst. Ein Tipp zeigt die Bilder darunter. Die Positionen liest Bildband einmal im Hintergrund aus (mit ExifTool, sonst nur aus JPEGs).
 - **Vollbild:** Mit Pfeiltasten oder Wischen blättern. Das Bild ist ins Fenster eingepasst, ein Klick zeigt es in Originalgröße. Videos werden direkt abgespielt.
   - **Diashow:** ▶ oben im Vollbild oder **Ordner … → ▶ Diashow**, auch mit der Leertaste. Der Takt (3, 5, 8 oder 15 Sekunden) lässt sich umschalten. Videos werden übersprungen.

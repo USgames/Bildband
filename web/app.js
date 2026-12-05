@@ -484,13 +484,16 @@ function ordnerLoeschen(pfad, anzahl) {
 
 // Auswahldialog für einen Zielordner: Schritt für Schritt durch die Ordner (live von der Platte),
 // „Hier auswählen“, „＋ Neuer Ordner hier“ und eine Suche nach Wörtern (z. B. „Bremen Weihnacht“).
-// Die Ordnerwahl beginnt dort, wo man zuletzt war; der zuletzt geöffnete Ordner ist auch das Import-Ziel (bleibt über Neustarts)
-let letzterOrdner = (() => { try { return localStorage.getItem('bildband.ordner') || ''; } catch { return ''; } })();
+// Import-Ziel „In diesen Ordner“ ist immer der zuletzt in der Ordneransicht geöffnete Ordner (bleibt über Neustarts).
+// Was man in der Ordnerwahl (Verschieben, Kopieren …) ausgesucht hat, merkt sich die Wahl getrennt davon als Startpunkt.
+const gemerkt = (k) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+let letzterOrdner = gemerkt('bildband.ordner'), letzteWahl = gemerkt('bildband.wahl');
 const merkeOrdner = (p) => { letzterOrdner = p; try { localStorage.setItem('bildband.ordner', p); } catch { /* privat */ } };
+const merkeWahl = (p) => { letzteWahl = p; try { localStorage.setItem('bildband.wahl', p); } catch { /* privat */ } };
 async function ordnerWaehlen(ueberschrift, erlaubt = () => true, { start } = {}) {
   let alle = null;   // für die Suche, wird erst bei Bedarf geladen
   return new Promise((fertig) => {
-    let aktuell = start ?? letzterOrdner, ergebnis = null, stand = 0;
+    let aktuell = start ?? (letzteWahl || letzterOrdner), ergebnis = null, stand = 0;
     const pfadLeiste = el('nav', { class: 'ow-pfad', 'aria-label': 'Ordnerpfad' });
     const suche = el('input', { type: 'search', placeholder: 'Suchen, z. B. Bremen Weihnacht', 'aria-label': 'Ordner suchen', enterkeyhint: 'search' });
     const liste = el('div', { class: 'dialog-liste ow-liste' });
@@ -542,7 +545,7 @@ async function ordnerWaehlen(ueberschrift, erlaubt = () => true, { start } = {})
         ? treffer.map((o) => eintrag(o, o, () => oeffnen(o), '›'))
         : [el('p', { class: 'hinweis klein', text: 'Kein Ordner gefunden.' })]));
     });
-    dlg.addEventListener('close', () => { if (ergebnis != null) merkeOrdner(ergebnis); dlg.remove(); fertig(ergebnis); });
+    dlg.addEventListener('close', () => { if (ergebnis != null) merkeWahl(ergebnis); dlg.remove(); fertig(ergebnis); });
     document.body.append(dlg); oeffnen(aktuell); dlg.showModal();
   });
 }
@@ -719,17 +722,20 @@ function sortierhilfe(pfad) {
 
 // ---------- „An diesem Tag“: Aufnahmen vom heutigen Kalendertag aus früheren Jahren ----------
 async function anDiesemTagStreifen() {
-  let liste;
-  try { liste = await holeJson('/api/andiesemtag'); } catch { return null; }
-  if (!liste.length) return null;
+  // Je früherem Jahr ein Bild (vom heutigen Tag oder dem nächstgelegenen), von „vor 1 Jahr“ bis zur ältesten Aufnahme
+  let auswahl, liste;
+  try { [auswahl, liste] = await Promise.all([holeJson('/api/rueckblick'), holeJson('/api/andiesemtag')]); } catch { return null; }
+  if (!auswahl.length) return null;
   const heute = new Date();
   const jahre = (d) => heute.getFullYear() - +d.d.slice(0, 4);
+  const genau = (d) => +d.d.slice(5, 7) === heute.getMonth() + 1 && +d.d.slice(8, 10) === heute.getDate();
   return el('section', { class: 'heute' },
     el('div', { class: 'heute-kopf' }, el('h2', { class: 'abschnitt', text: `📅 An diesem Tag · ${heute.getDate()}. ${MONATE[heute.getMonth()]}` }),
-      el('a', { class: 'knopf klein', href: '#/andiesemtag', text: `Alle ${zahl(liste.length)} ansehen` })),
-    el('div', { class: 'heute-reihe' }, ...liste.slice(0, 14).map((d, i) => {
-      const k = kachel(liste, i);
-      k.append(el('span', { class: 'heute-jahr', text: jahre(d) === 1 ? 'vor 1 Jahr' : `vor ${jahre(d)} Jahren` }));
+      liste.length ? el('a', { class: 'heute-alle', href: '#/andiesemtag', title: 'Alle Aufnahmen genau von diesem Kalendertag', text: `Alle ${zahl(liste.length)} →` }) : null),
+    el('div', { class: 'heute-reihe' }, ...auswahl.map((d, i) => {
+      const k = kachel(auswahl, i);
+      const text = (jahre(d) === 1 ? 'vor 1 Jahr' : `vor ${jahre(d)} Jahren`) + (genau(d) ? '' : ` · ${+d.d.slice(8, 10)}.${+d.d.slice(5, 7)}.`);
+      k.append(el('span', { class: 'heute-jahr', text }));
       return k;
     })));
 }
@@ -784,13 +790,13 @@ async function zeigeOrdner(pfad) {
     if (pfad && /unbekannt/i.test(e.message)) { location.replace(ordnerHref(teile.slice(0, -1).join('\\'))); return; }
     throw e;
   }
-  if (pfad) merkeOrdner(pfad);   // wird beim Import als Zielordner vorgeschlagen
+  if (pfad && !d.import) merkeOrdner(pfad);   // wird beim Import als Zielordner vorgeschlagen (der Import-Ordner selbst hat eine eigene Option)
   const kinder = [titel(teile.at(-1) || 'Album', d.anzahl, d.dateien.length ? groessenSchalter() : null,
     d.dateien.length ? auswaehlenKnopf() : null,
     !pfad && zustand.lokal ? el('a', { class: 'knopf klein', href: '#/sicherung', text: '💾 Sicherung', title: 'Album auf eine andere Platte sichern oder eine Sicherung zurückspielen' }) : null,
+    !pfad && zustand.loeschenErlaubt ? el('a', { class: 'knopf klein', href: '#/papierkorb', title: 'Gelöschte Bilder ansehen und wiederherstellen',
+      text: zustand.papierkorb ? `🗑 Papierkorb (${zahl(zustand.papierkorb)})` : '🗑 Papierkorb' }) : null,
     ordnerMenue(pfad, d.anzahl, d.dateien))];
-  const streifen = heute ? await heute : null;
-  if (streifen) kinder.push(streifen);
   if (!pfad && zustand.albumFehlt) {
     kinder.push(el('div', { class: 'sich-box warnung' },
       el('strong', { text: `Das Album wurde nicht gefunden${zustand.album ? ': ' + zustand.album : ''}.` }),
@@ -803,6 +809,8 @@ async function zeigeOrdner(pfad) {
       karte('#/ordner/' + kodiere(o.pfad), o.name, (o.anzahl ? anzahlText(o.anzahl) : 'leer') + (o.import ? ' · Import-Ziel' : ''),
         o.titel, o.import ? '📥' : '📁'))));
   }
+  const streifen = heute ? await heute : null;   // Rückblick unter den Ordnern: die Ordner sind wichtiger
+  if (streifen) kinder.push(streifen);
   if (d.dateien.length) {
     if (d.ordner.length) kinder.push(el('h2', { class: 'abschnitt', text: `In diesem Ordner (${zahl(d.dateien.length)})` }));
     if (d.import && d.dateien.length > 1 && zustand.loeschenErlaubt) kinder.push(sortierhilfe(pfad));
@@ -812,7 +820,6 @@ async function zeigeOrdner(pfad) {
   if (!d.ordner.length && !d.dateien.length) kinder.push(el('p', { class: 'hinweis', text: d.import
     ? 'Noch leer. Hierher kommen neue Bilder beim Import, wenn du den Standard „In den Ordner Import“ lässt. Von hier sortierst du sie später mit „Verschieben …“ ein.'
     : 'Dieser Ordner ist leer.' }));
-  if (!pfad && zustand.papierkorb) kinder.push(el('p', { class: 'fuss' }, el('a', { class: 'knopf klein', href: '#/papierkorb', text: `🗑 Papierkorb (${zahl(zustand.papierkorb)})` })));
   inhalt.replaceChildren(...kinder);
 }
 
