@@ -181,6 +181,18 @@ def _zielname(r):
         return r['datum'].replace(' ', '_').replace(':', '-') + ext
     return r['name']
 
+def _schon_dort(ziel, r):
+    """Liegt der Inhalt schon unter diesem Namen oder als „Name (2)“, „Name (3)“ … im Zielordner (dem Index noch unbekannt,
+    z. B. nach einem abgebrochenen Import)? Erst die Größe vergleichen (schnell), nur bei gleicher Größe die Prüfsumme."""
+    stamm, ext = os.path.splitext(ziel); i = 1
+    kandidat = ziel
+    while os.path.exists(kandidat):
+        try:
+            if os.path.getsize(kandidat) == r['groesse'] and index.hash_datei(kandidat) == r['hash']: return kandidat
+        except OSError: pass
+        i += 1; kandidat = f'{stamm} ({i}){ext}'
+    return None
+
 def importieren(con, album, ids, art='import', ordner='', basis_bild=BASIS_BILD, basis_video=BASIS_VIDEO, tag_ids=()):
     """Ausgewählte Eingangs-Dateien ins Album kopieren (geprüft per SHA-256), danach aus dem Eingang nehmen.
     Was schon im Album liegt (gleicher Inhalt), wird nicht noch einmal kopiert."""
@@ -204,8 +216,9 @@ def importieren(con, album, ids, art='import', ordner='', basis_bild=BASIS_BILD,
             else:
                 rel_ordner = _rel_pruefen(_zielordner(art, r, ordner, basis_bild, basis_video))
                 ziel = _im_album(album, os.path.join(rel_ordner, _zielname(r)))
-                if os.path.isfile(ziel) and index.hash_datei(ziel) == r['hash']:
-                    pass   # identische Datei liegt schon dort (dem Index noch unbekannt): nicht doppelt anlegen, nur aufnehmen
+                vorhanden = _schon_dort(ziel, r)
+                if vorhanden:
+                    ziel = vorhanden   # identische Datei liegt schon dort (z. B. von einem abgebrochenen Import): nicht noch einmal kopieren
                 else:
                     ziel = _freier_name(ziel)   # gleicher Name, anderer Inhalt (z. B. zwei Aufnahmen in derselben Sekunde)
                     os.makedirs(os.path.dirname(ziel), exist_ok=True)
