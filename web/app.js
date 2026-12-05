@@ -114,13 +114,43 @@ auswahlVerschieben.addEventListener('click', async () => {
   } catch (e) { alert(e.message); }
 });
 
+// Markierte Dateien als Kopie in einen anderen Ordner legen; die Originale bleiben, wo sie sind
+const auswahlKopieren = document.getElementById('auswahl-kopieren');
+auswahlKopieren.addEventListener('click', async () => {
+  const ids = [...auswahl.ids];
+  if (!ids.length) return;
+  const ziel = await ordnerWaehlen(`${anzahlText(ids.length)} kopieren nach …`, () => true);
+  if (ziel == null) return;
+  if (!confirm(`${anzahlText(ids.length)} nach „${ziel || 'Album'}“ kopieren?\n\nDie Originale bleiben, wo sie sind. ` +
+    'Die Kopien belegen zusätzlichen Platz und erscheinen unter „Dubletten“. Tags und Favoriten gelten für Original und Kopie gemeinsam.')) return;
+  // in kleinen Stapeln, damit man bei großen Videos den Fortschritt sieht
+  let ok = 0, schon = 0; const fehler = [];
+  auswahlKopieren.disabled = true;
+  try {
+    for (let i = 0; i < ids.length; i += 10) {
+      meldung(`Wird kopiert … ${zahl(i)} von ${zahl(ids.length)}`);
+      const e = await postJson('/api/dateien/kopieren', { ids: ids.slice(i, i + 10), ziel });
+      ok += e.ok; schon += e.schon; fehler.push(...e.fehler);
+    }
+  } catch (e) { fehler.push(e.message); }
+  auswahlKopieren.disabled = false;
+  if (fehler.length) alert(`${fehler.length} Datei(en) konnten nicht kopiert werden:\n\n` + fehler.slice(0, 10).join('\n'));
+  auswahlBeenden();
+  const text = `${anzahlText(ok)} kopiert nach „${ziel || 'Album'}“.` + (schon ? ` ${anzahlText(schon)} lag${schon === 1 ? '' : 'en'} schon dort.` : '');
+  const vorher = location.hash;
+  if (ok && vorher !== ordnerHref(ziel)) {
+    location.hash = ordnerHref(ziel);
+    meldung(text, { text: 'Zurück', aktion: () => { location.hash = vorher; } });
+  } else { meldung(text); neuLaden(); }
+});
+
 // aktion: Hauptknopf (z. B. Löschen; null = keiner); mitTags: zusätzlich „Tags …“ und „Favorit“ anbieten
 function auswahlStarten(aktion, { mitTags = false } = {}) {
   auswahl.aktiv = true; auswahl.ids.clear(); auswahl.aktion = aktion;
   auswahlAktion.hidden = !aktion;
   if (aktion) { auswahlAktion.textContent = aktion.text; auswahlAktion.className = 'knopf' + (aktion.gefahr ? ' gefahr' : ''); }
   auswahlTags.hidden = auswahlFav.hidden = !mitTags;
-  auswahlVerschieben.hidden = !(mitTags && zustand.loeschenErlaubt);
+  auswahlVerschieben.hidden = auswahlKopieren.hidden = !(mitTags && zustand.loeschenErlaubt);
   document.body.classList.add('waehlen'); auswahlLeiste.hidden = false; auswahlZaehlen();
   document.querySelectorAll('.auswaehlen-knopf').forEach(auswaehlenKnopfSetzen);
 }
@@ -141,7 +171,7 @@ const sichtbareKacheln = () => [...inhalt.querySelectorAll('.kachel[data-id]')];
 function auswahlZaehlen() {
   const n = auswahl.ids.size;
   auswahlText.textContent = `${zahl(n)} ausgewählt`;
-  auswahlAktion.disabled = auswahlTags.disabled = auswahlFav.disabled = auswahlVerschieben.disabled = n === 0;
+  auswahlAktion.disabled = auswahlTags.disabled = auswahlFav.disabled = auswahlVerschieben.disabled = auswahlKopieren.disabled = n === 0;
   const k = sichtbareKacheln();
   const alleGewaehlt = k.length > 0 && k.every((x) => auswahl.ids.has(+x.dataset.id));
   auswahlAlle.textContent = alleGewaehlt ? 'Keine' : `Alle (${zahl(k.length)})`;

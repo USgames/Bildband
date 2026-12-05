@@ -102,6 +102,48 @@ def dateien_verschieben(con, album, ids, ziel):
     erg['entfernt'] = leere_ordner_entfernen(con, album, quellordner)   # leer gewordene Ordner (nie das Ziel – das ist ja nicht leer)
     return erg
 
+def dateien_kopieren(con, album, ids, ziel):
+    """Einzelne Dateien als Kopie in einen anderen Ordner des Albums legen. Das Original bleibt, wo es ist.
+    Die Kopie wird gegen den Fingerabdruck geprüft und bekommt eine eigene ID; Tags und Favorit gelten für beide,
+    weil sie am Inhalt hängen. Bei gleichem Namen wird „ (2)“ angehängt; überschrieben wird nie etwas."""
+    import shutil
+    from . import index
+    ziel = _rel_pruefen(ziel, leer_ok=True)
+    zielpfad = _im_album(album, ziel) if ziel else album
+    if not os.path.isdir(zielpfad): raise OrdnerFehler('Der Zielordner existiert nicht.')
+    zeilen = [r for r in (con.execute('SELECT * FROM dateien WHERE id=?', (int(i),)).fetchone() for i in ids) if r]
+    noetig = sum(r['groesse'] or 0 for r in zeilen if r['ordner'] != ziel)
+    frei = shutil.disk_usage(zielpfad).free
+    if noetig + 200 * 1024 * 1024 > frei:
+        gb = lambda b: f'{b / 1e9:.1f}'.replace('.', ',')
+        raise OrdnerFehler(f'Nicht genug Platz: nötig {gb(noetig)} GB, frei {gb(frei)} GB.')
+    erg = {'ok': 0, 'fehler': [], 'schon': 0, 'ids': []}
+    nid = db.naechste_id(con)
+    for r in zeilen:
+        if r['ordner'] == ziel: erg['schon'] += 1; continue   # liegt schon dort
+        teil = None
+        try:
+            quelle = _im_album(album, r['rel'])
+            if not os.path.isfile(quelle): raise FileNotFoundError('Datei ist nicht mehr vorhanden')
+            neu = _freier_name(_im_album(album, os.path.join(ziel, r['name']) if ziel else r['name']))
+            teil = neu + '.teil'
+            shutil.copy2(quelle, teil)   # Änderungszeit bleibt wie beim Original
+            if r['hash'] and index.hash_datei(teil) != r['hash']: raise OSError('Kopie fehlerhaft (Prüfsumme stimmt nicht)')
+            if not r['hash'] and os.path.getsize(teil) != os.path.getsize(quelle): raise OSError('Kopie unvollständig')
+            os.replace(teil, neu); teil = None
+        except (OSError, ValueError) as e:
+            if teil and os.path.exists(teil):
+                try: os.remove(teil)
+                except OSError: pass
+            erg['fehler'].append(f"{r['name']}: {e}"); continue
+        rel = os.path.relpath(neu, album); st = os.stat(neu)
+        werte = dict(r); werte.update(id=nid, rel=rel, ordner=ziel, name=os.path.basename(rel), groesse=st.st_size, mtime=st.st_mtime)
+        with con:
+            con.execute(f"INSERT INTO dateien({','.join(werte)}) VALUES({','.join('?' * len(werte))})", list(werte.values()))
+            db.geaendert(con)
+        erg['ids'].append(nid); nid += 1; erg['ok'] += 1
+    return erg
+
 def loeschen(con, album, rel):
     """Den ganzen Ordner (mit allem darin) in den Papierkorb verschieben – als Ganzes wiederherstellbar."""
     rel = _rel_pruefen(rel)

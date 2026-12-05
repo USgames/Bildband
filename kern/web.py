@@ -190,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
         global letzte_nutzung
         letzte_nutzung = time.time()
         url = urllib.parse.urlsplit(self.path); weg = url.path
-        self._ordner_tags_danach = weg.startswith(('/api/ordner/', '/api/eingang/importieren', '/api/dateien/verschieben')) \
+        self._ordner_tags_danach = weg.startswith(('/api/ordner/', '/api/eingang/importieren', '/api/dateien/verschieben', '/api/dateien/kopieren')) \
             or weg in ('/api/loeschen', '/api/wiederherstellen')
         if weg == '/api/eingang/hochladen':   # Rohdaten einer Datei (nur nach daten\eingang, nicht ins Album)
             q = dict(urllib.parse.parse_qsl(url.query))
@@ -208,7 +208,7 @@ class Handler(BaseHTTPRequestHandler):
             daten = json.loads(self.rfile.read(laenge) or b'{}') if laenge else {}
         except ValueError:
             return self._fehler(400, 'ungültige Anfrage')
-        if weg.startswith('/api/eingang/') or weg == '/api/dateien/verschieben':
+        if weg.startswith('/api/eingang/') or weg in ('/api/dateien/verschieben', '/api/dateien/kopieren'):
             return self._eingang_post(weg, daten)
         # Beenden nur vom PC selbst aus, nicht übers WLAN
         if weg == '/api/beenden':
@@ -342,7 +342,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _eingang_post(self, weg, daten):
         ids = [i for i in daten.get('ids', []) if isinstance(i, int)]
-        was = weg[len('/api/eingang/'):] if weg.startswith('/api/eingang/') else 'verschieben'
+        was = weg[len('/api/eingang/'):] if weg.startswith('/api/eingang/') else weg[len('/api/dateien/'):]
         if was == 'iphone':
             if not self._lokal(): return self._fehler(403, 'Das iPhone lässt sich nur am PC abrufen, an dem es angeschlossen ist.')
             seit = daten.get('seit') if re.fullmatch(r'\d{4}-\d\d-\d\d', str(daten.get('seit') or '')) else None
@@ -359,7 +359,7 @@ class Handler(BaseHTTPRequestHandler):
             if 'iphone_nach_import_loeschen' not in daten: return self._fehler(400, 'unbekannte Einstellung')
             db.einstellung_speichern(iphone_nach_import_loeschen=bool(daten['iphone_nach_import_loeschen']))
             return self._json({'ok': True})
-        if was in ('importieren', 'verschieben') and not self.loeschen_erlaubt:
+        if was in ('importieren', 'verschieben', 'kopieren') and not self.loeschen_erlaubt:
             return self._fehler(403, 'Änderungen am Album sind abgeschaltet (Bildband wurde mit --ohne-loeschen gestartet).')
         if not ids: return self._fehler(400, 'keine Dateien angegeben')
         with _schreib_sperre:
@@ -371,6 +371,7 @@ class Handler(BaseHTTPRequestHandler):
                                               daten.get('basis_bild') or eingang.BASIS_BILD, daten.get('basis_video') or eingang.BASIS_VIDEO,
                                               [t for t in daten.get('tag_ids', []) if isinstance(t, int)])
                 elif was == 'verschieben': erg = ordner.dateien_verschieben(con, self.album, ids, daten.get('ziel', ''))
+                elif was == 'kopieren': erg = ordner.dateien_kopieren(con, self.album, ids, daten.get('ziel', ''))
                 else: return self._fehler(404, 'unbekannte Anfrage')
             except ordner.OrdnerFehler as e:
                 return self._fehler(400, str(e))

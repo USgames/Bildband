@@ -24,7 +24,7 @@ keine Cloud, keine Werbung und kein Tracking.
 - **Umzugsfest:** Tags und Favoriten hängen am Inhalt der Datei, nicht am Pfad. Verschiebst oder benennst du eine Datei im Explorer um, bleibt alles erhalten.
 - **Änderungen im Explorer:** Bildband liest das Album bei jedem Start neu ein. Hast du bei laufendem Bildband Dateien hineinkopiert, verschoben oder gelöscht, holt **Ordner … → ⟳ Neu einlesen** sie sofort nach. Unveränderte Dateien werden dabei übersprungen.
 - **Papierkorb:** Löschen verschiebt nur in `_Archiv\Papierkorb` im Album-Ordner. Von dort lässt sich alles wiederherstellen. Endgültig gelöscht wird nur mit „Papierkorb leeren“, nach zwei Rückfragen. Die Dateien landen dann nicht im Windows-Papierkorb.
-- **Ordner verwalten:** Ordner lassen sich anlegen, umbenennen, verschieben und in den Papierkorb legen. Auch der Album-Ordner selbst lässt sich umstellen, z. B. nach dem Umzug auf eine neue Platte.
+- **Ordner verwalten:** Ordner lassen sich anlegen, umbenennen, verschieben und in den Papierkorb legen. Ausgewählte Bilder lassen sich in einen anderen Ordner verschieben oder kopieren, die Kopie wird dabei über ihre Prüfsumme geprüft. Auch der Album-Ordner selbst lässt sich umstellen, z. B. nach dem Umzug auf eine neue Platte.
 - **Import:**
   - Neue Bilder kommen per Hochladen (am iPhone über die Fotoauswahl), per Ziehen & Ablegen oder per USB vom iPhone (Windows).
   - Sie landen zuerst in einem Eingang: auswählen, taggen, dann ins Album, auch nach Datum vorsortiert.
