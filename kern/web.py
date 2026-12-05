@@ -53,6 +53,30 @@ def _orte(con, h, ohne_id=None):
              for r in con.execute('SELECT rowid, rel, name FROM weitere WHERE hash=? ORDER BY rel', (h,))]
     return orte
 
+def _album_pruefen(con, pfad):
+    """Möglichen neuen Album-Ordner ansehen, nur lesend: gibt es ihn, wie viele Bilder/Videos liegen grob darin,
+    und wie viele der bekannten Dateien (Stichprobe aus dem Index) liegen dort am selben Platz?"""
+    pfad = (pfad or '').strip().strip('"').strip()
+    if not pfad: return {'fehler': 'Bitte einen Ordner angeben.'}
+    if not os.path.isabs(pfad): return {'fehler': 'Bitte den vollständigen Pfad angeben, z. B. D:\\Meine Bilder.'}
+    pfad = os.path.normpath(os.path.abspath(pfad))
+    if not os.path.isdir(pfad): return {'pfad': pfad, 'fehler': f'Den Ordner {pfad} gibt es nicht (oder die Platte ist nicht angeschlossen).'}
+    norm = lambda p: os.path.normcase(os.path.normpath(p))
+    if norm(pfad) == norm(db.DATEN) or norm(pfad).startswith(norm(db.DATEN) + os.sep) or norm(db.DATEN).startswith(norm(pfad) + os.sep):
+        return {'pfad': pfad, 'fehler': 'Der Album-Ordner darf nicht der Datenordner von Bildband sein und ihn nicht enthalten.'}
+    # grob zählen, höchstens ~2 Sekunden
+    medien, ende, abgebrochen = 0, time.time() + 2, False
+    endungen = index.BILD | index.VIDEO
+    for wurzel, ordner_, dateien in os.walk(pfad):
+        if wurzel == pfad: ordner_[:] = [o for o in ordner_ if o not in index.AUSLASSEN]
+        medien += sum(1 for d in dateien if os.path.splitext(d)[1].lower() in endungen)
+        if time.time() > ende: abgebrochen = True; break
+    gesamt = con.execute('SELECT COUNT(*) FROM dateien').fetchone()[0]
+    probe = [r[0] for r in con.execute('SELECT rel FROM dateien ORDER BY RANDOM() LIMIT 300')]
+    gefunden = sum(1 for rel in probe if os.path.isfile(os.path.join(pfad, rel)))
+    return {'pfad': pfad, 'medien': medien, 'mindestens': abgebrochen, 'index_gesamt': gesamt,
+            'probe': len(probe), 'probe_gefunden': gefunden, 'gleich': norm(pfad) == norm(Handler.album or '')}
+
 _schreib_sperre = threading.Lock()   # Löschen/Wiederherstellen nacheinander, nie gleichzeitig
 
 # Ordner/Namen, die eher nicht der richtige Platz für ein Bild sind (beim Dubletten-Aufräumen weichen diese Kopien)
@@ -210,6 +234,20 @@ class Handler(BaseHTTPRequestHandler):
             except sicherung.SicherungFehler as e:
                 return self._fehler(409, str(e))
             return self._fehler(404, 'unbekannt')
+        # Album-Ordner umstellen (z. B. nach Neuinstallation oder Umzug auf eine andere Platte) – nur am PC selbst
+        if weg == '/api/album/setzen':
+            if not self._lokal(): return self._fehler(403, 'Den Album-Ordner kann man nur am PC ändern, auf dem Bildband läuft.')
+            if not (self.headers.get('Content-Type') or '').startswith('application/json'): return self._fehler(400, 'ungültige Anfrage')
+            if sicherung.zustand['laeuft']: return self._fehler(409, 'Gerade läuft eine Sicherung. Bitte warten, bis sie fertig ist.')
+            if index.zustand['laeuft']: return self._fehler(409, 'Gerade wird der Index aufgebaut. Bitte kurz warten.')
+            con = db.verbinden()
+            try: p = _album_pruefen(con, daten.get('pfad', ''))
+            finally: con.close()
+            if p.get('fehler'): return self._fehler(400, p['fehler'])
+            db.einstellung_speichern(album=p['pfad']); Handler.album = p['pfad']
+            print(f'Album-Ordner geändert: {p["pfad"]}', flush=True)
+            threading.Thread(target=index.aufbauen, args=(p['pfad'],), daemon=True).start()
+            return self._json({'ok': True, 'pfad': p['pfad']})
         # Video, das der Browser nicht abspielen kann (z. B. AVI, MPG, WMV), im Standard-Videoplayer des PCs öffnen – nur am PC selbst.
         # Nur lesend; verlangt JSON, damit fremde Webseiten das nicht per einfachem Formular auslösen können.
         if weg == '/api/abspielen':
@@ -425,6 +463,9 @@ class Handler(BaseHTTPRequestHandler):
                     if was == 'sicherung/zurueck_plan': return self._json(sicherung.zurueck_planen(self.album, q.get('wurzel'), q.get('ziel')))
                 except sicherung.SicherungFehler as e:
                     return self._fehler(409, str(e))
+            if was == 'album/pruefen':   # neuen Album-Ordner vorab ansehen (nur lesen)
+                if not self._lokal(): return self._fehler(403, 'Den Album-Ordner kann man nur am PC ändern, auf dem Bildband läuft.')
+                return self._json(_album_pruefen(con, q.get('pfad', '')))
             m = re.fullmatch(r'video/(\d+)', was)   # Stand der Umwandlung eines Videos fürs Abspielen im Browser
             if m: return self._json(umwandeln.stand(int(m[1])))
             if was == 'eingang':
