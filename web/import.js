@@ -233,11 +233,19 @@ export async function zeigeImport(inhalt, ctx) {
   const fortschritt = el('span', { class: 'import-fortschritt', role: 'status' });
   const datei = el('input', { type: 'file', multiple: true, accept: 'image/*,video/*', class: 'unsichtbar',
     onchange: async () => { await hochladen(datei.files, (t) => { fortschritt.textContent = t; }); datei.value = ''; zeigeImport(inhalt, ctx); } });
-  const hinzu = el('section', { class: 'import-hinzu' },
-    el('button', { class: 'knopf haupt', type: 'button', text: '📷 Bilder hinzufügen …', onclick: () => datei.click() }), datei,
-    el('p', { class: 'hinweis klein', text: 'Am Smartphone (iPhone oder Android): Bildband im Browser öffnen, hier tippen und in der Fotoauswahl die gewünschten Bilder antippen. ' +
-      'Am PC: Dateien auswählen oder einfach hierher ziehen – auch ganze Ordner samt Unterordnern.' }),
+  // Zwei klar getrennte Wege: links Ablegen/Auswählen, rechts (nur am PC) USB-Abruf
+  const ablage = el('section', { class: 'import-karte import-ablage', 'aria-label': 'Dateien oder Ordner hinzufügen' },
+    el('div', { class: 'ablage-feld', onclick: (e) => { if (!e.target.closest('button')) datei.click(); } },
+      el('div', { class: 'ablage-symbol', 'aria-hidden': 'true', text: '📂' }),
+      el('p', { class: 'ablage-titel nur-maus', text: 'Ordner oder Dateien hierher ziehen' }),
+      el('p', { class: 'hinweis klein nur-maus', text: 'Auch ganze Ordner samt Unterordnern. Nebendateien wie .AAE werden übergangen.' }),
+      el('p', { class: 'ablage-oder nur-maus', text: 'oder' }),
+      el('button', { class: 'knopf haupt', type: 'button', text: '📷 Bilder auswählen …', onclick: () => datei.click() }), datei,
+      el('p', { class: 'hinweis klein nur-touch', text: 'Am Smartphone (iPhone oder Android): Bildband im Browser öffnen, hier tippen und in der Fotoauswahl die gewünschten Bilder antippen.' })),
     fortschritt);
+  const usb = el('section', { class: 'import-karte import-usb', 'aria-label': 'Per USB-Kabel vom Smartphone holen' },
+    el('h2', { class: 'import-karte-titel', text: '🔌 Per USB-Kabel vom Smartphone' }));
+  const hinzu = el('div', { class: 'import-wege' }, ablage);
 
   const iz = info.iphone;
   if (zustand.lokal || iz.laeuft || iz.ende || (info.iphone_sicher && zustand.loeschenErlaubt)) {   // USB-Abruf nur am PC; Stand überall
@@ -297,7 +305,8 @@ export async function zeigeImport(inhalt, ctx) {
       stand.textContent = 'Smartphone per Kabel anschließen und entsperren. iPhone: bei Bedarf „Vertrauen“ antippen. Android: in der USB-Meldung „Dateiübertragung“ wählen. ' +
         'Geholt werden nur Aufnahmen, die Bildband noch nicht geholt hat.';
     }
-    hinzu.append(...[zustand.lokal ? el('div', { class: 'import-iphone' }, knopf, el('label', {}, 'Aufnahmen ab ', seit),
+    hinzu.append(usb);
+    usb.append(...[zustand.lokal ? el('div', { class: 'import-iphone' }, knopf, el('label', {}, 'Aufnahmen ab ', seit),
         zustand.loeschenErlaubt ? loeschenKaestchen('Gilt für den nächsten Import von Bildern, die per USB vom Smartphone geholt wurden') : null) : null,
       aufraeumen ? el('div', { class: 'import-iphone' }, aufraeumen) : null,
       el('div', { class: 'iphone-fortschritt' }, balken, prozent), stand].filter(Boolean));   // append würde null als Text „null“ zeigen
