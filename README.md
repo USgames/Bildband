@@ -23,11 +23,17 @@ keine Cloud, keine Werbung und kein Tracking.
 - **Dubletten:** Gleiche Bilder erkennt Bildband am Inhalt (SHA-256), auch wenn sie anders heißen. Die Ansicht zeigt alle Speicherorte und räumt auf Wunsch auf.
 - **Umzugsfest:** Tags und Favoriten hängen am Inhalt der Datei, nicht am Pfad. Verschiebst oder benennst du eine Datei im Explorer um, bleibt alles erhalten.
 - **Papierkorb:** Löschen verschiebt nur in `_Archiv\Papierkorb` im Album-Ordner. Alles lässt sich wiederherstellen, und Bildband löscht nie endgültig.
-- **Ordner verwalten:** Ordner lassen sich anlegen, umbenennen, verschieben und in den Papierkorb legen.
+- **Ordner verwalten:** Ordner lassen sich anlegen, umbenennen, verschieben und in den Papierkorb legen. Auch der Album-Ordner selbst lässt sich umstellen, z. B. nach dem Umzug auf eine neue Platte.
 - **Import:**
   - Neue Bilder kommen per Hochladen (am iPhone über die Fotoauswahl), per Ziehen & Ablegen oder per USB vom iPhone (Windows).
   - Sie landen zuerst in einem Eingang: auswählen, taggen, dann ins Album, auch nach Datum vorsortiert.
   - Doppeltes erkennt Bildband und importiert es nicht zweimal.
+- **Sicherung:** Der Knopf „💾 Sicherung“ auf der Startseite sichert alle Bilder und Videos samt Tags und Favoriten auf eine andere Platte, z. B. eine USB-Platte.
+  - Die Platte muss nicht leer sein: Bildband schreibt nur in den Ordner `Bildband-Sicherung` und prüft vorher den Platz.
+  - Spätere Sicherungen kopieren nur Neues. Verschobene Dateien werden nur nachgezogen, und jede Datei wird gegen ihre Prüfsumme geprüft.
+  - Wahlweise „Genau abgleichen“ (Gelöschtes auch aus der Sicherung entfernen) oder „Komplett neu“.
+  - Im Schadensfall spielt „Sicherung zurückspielen“ fehlende Dateien, Tags und Favoriten zurück, auch auf eine neue Platte. Bildband startet dafür auch, wenn das Album fehlt.
+- **Alte Videoformate:** AVI, MPG, WMV & Co. wandelt Bildband mit ffmpeg beim ersten Abspielen um. Das Video startet trotzdem sofort.
 - **Handy:** Die Oberfläche ist für kleine Bildschirme gebaut, mit großen Tippflächen und dunklem Design.
 
 | Tags kombinieren | Tags für viele Bilder | Am Handy |
@@ -45,6 +51,7 @@ keine Cloud, keine Werbung und kein Tracking.
   pip install -r requirements.txt
   ```
 - **Empfohlen: [ExifTool](https://exiftool.org/)** für das genaue Aufnahmedatum. Bildband sucht es im Suchpfad, unter `%LOCALAPPDATA%\Programs\ExifTool\ExifTool.exe` oder dort, wohin die Umgebungsvariable `BILDBAND_EXIFTOOL` zeigt. Ohne ExifTool kommt das Datum aus Dateiname oder Ordnername.
+- **Empfohlen: [ffmpeg](https://ffmpeg.org/)** für ältere Videoformate (AVI, MPG, WMV …), die kein Browser abspielt. Bildband wandelt sie beim ersten Abspielen in ein MP4 um (im Cache unter `daten\video`, das Original bleibt unverändert). Das Video startet schon während der Umwandlung. Installation z. B. mit `winget install Gyan.FFmpeg`. Bildband sucht ffmpeg im Suchpfad, in der winget-Installation oder dort, wohin `BILDBAND_FFMPEG` zeigt. Ohne ffmpeg bietet Bildband an, solche Videos im Videoplayer des PCs zu öffnen.
 
 ## Starten
 
@@ -53,6 +60,7 @@ keine Cloud, keine Werbung und kein Tracking.
    ```
    python bildband.py --album "D:\Meine Bilder" --browser
    ```
+   Später lässt sich der Ordner auch in der Oberfläche ändern: Startseite → **Ordner … → Album-Ordner ändern …** (nur am PC). Bildband prüft vorher, ob dort dasselbe Album liegt.
 3. Der Browser öffnet http://localhost:8800. Beim ersten Start baut Bildband den Index auf, das dauert je nach Album einige Minuten.
 4. **Am Handy:** Im Fenster steht die Adresse für das WLAN, z. B. `http://192.168.0.23:8800`. Das Handy muss im selben WLAN sein.
 
