@@ -158,7 +158,8 @@ def importieren(con, album, ids, art='import', ordner='', basis_bild=BASIS_BILD,
         if not quelle: erg['fehler'].append(f"{r['name']}: liegt nicht mehr im Eingang"); continue
         try:
             for t in tag_ids:   # Tags hängen am Inhalt – gelten auch, wenn das Bild schon im Album war
-                con.execute('INSERT OR IGNORE INTO datei_tags VALUES(?,?)', (r['hash'], t))
+                con.execute('INSERT INTO datei_tags(hash, tag_id, quelle) VALUES(?,?,NULL) '
+                            'ON CONFLICT(hash, tag_id) DO UPDATE SET quelle=NULL', (r['hash'], t))
             con.commit()
             if con.execute('SELECT 1 FROM dateien WHERE hash=?', (r['hash'],)).fetchone():
                 erg['schon'] += 1

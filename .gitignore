@@ -1,0 +1,15 @@
+# Private Daten von Bildband: Index, Vorschaubilder, Tags, Einstellungen, Import-Eingang
+daten/
+
+# Notizen für die Entwicklung mit Claude (enthalten private Pfade und Namen)
+.claude/
+CLAUDE.md
+DESIGN.md
+
+# Python
+__pycache__/
+*.pyc
+
+# Windows
+Thumbs.db
+desktop.ini

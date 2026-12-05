@@ -11,7 +11,7 @@ Start:   python bildband.py            (Port 8800, im Heimnetz erreichbar)
 """
 import os, sys, time, socket, argparse, threading, webbrowser
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from kern import db, index, web, eingang
+from kern import db, index, web, eingang, sicherung
 
 ALBUM = r'E:\Album'
 PROTOKOLL = r'Software\Classes\bildband'
@@ -50,7 +50,7 @@ def waechter(srv, minuten):
     """Beendet Bildband nach so vielen Minuten ohne Benutzung (nicht, solange Index oder Fingerabdrücke laufen)."""
     while True:
         time.sleep(20)
-        if index.zustand['laeuft'] or index.hash_zustand['laeuft'] or eingang.iphone_zustand['laeuft']: continue
+        if index.zustand['laeuft'] or index.hash_zustand['laeuft'] or eingang.iphone_zustand['laeuft'] or sicherung.zustand['laeuft']: continue
         if time.time() - web.letzte_nutzung > minuten * 60:
             print(f'{minuten} {"Minute" if minuten == 1 else "Minuten"} nicht benutzt – Bildband beendet sich.', flush=True)
             srv.shutdown(); return
@@ -82,7 +82,8 @@ def main():
         db.einstellung_speichern(album=a.album)
     else:
         a.album = db.einstellungen().get('album') or ALBUM
-    if not os.path.isdir(a.album): sys.exit(f'Album nicht gefunden: {a.album}\nAnderen Ort festlegen mit:  python bildband.py --album <Ordner>')
+    album_fehlt = not os.path.isdir(a.album)
+    if album_fehlt and a.index: sys.exit(f'Album nicht gefunden: {a.album}')
     if a.index:
         index.aufbauen(a.album); print(index.zustand['schritt'])
         print(f"Fingerabdrücke: {index.hash_zustand['fertig']} berechnet"); return
@@ -91,8 +92,14 @@ def main():
     srv = web.starten(a.album, host, a.port)
     web.Handler.loeschen_erlaubt = not a.ohne_loeschen
     # Beim Start den Index im Hintergrund aktualisieren (neue/geänderte Dateien), das Album bleibt unverändert.
-    threading.Thread(target=index.aufbauen, args=(a.album,), daemon=True).start()
+    # Fehlt das Album (Platte defekt oder nicht angesteckt), startet Bildband trotzdem – ohne Index –, damit man
+    # über „Sicherung“ eine Sicherung zurückspielen kann.
+    if not album_fehlt: threading.Thread(target=index.aufbauen, args=(a.album,), daemon=True).start()
     if a.aus_nach > 0: threading.Thread(target=waechter, args=(srv, a.aus_nach), daemon=True).start()
+    if album_fehlt:
+        print(f'ACHTUNG: Album nicht gefunden: {a.album}')
+        print('Ist die Platte angesteckt? Im Schadensfall in Bildband unter „Sicherung“ eine Sicherung zurückspielen.')
+        print('Anderen Ort festlegen mit:  python bildband.py --album <Ordner>')
     print(f'Album: {a.album}')
     print(f'Bildband läuft:  {adresse}')
     ip = lokale_ip()
