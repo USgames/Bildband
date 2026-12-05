@@ -256,6 +256,25 @@ def iphone_sicher(con, hashes=None):
     if hashes is not None: zeilen = [z for z in zeilen if z['hash'] in set(hashes)]
     return zeilen
 
+# Nach einem Import gewünschtes Löschen, während noch ein Abruf/Löschen lief: wird danach automatisch gestartet
+_vorgemerkt = set()
+_vormerk_sperre = threading.Lock()
+
+def iphone_loeschen_vormerken(hashes):
+    """Hashes zum Löschen vormerken (läuft gerade etwas, startet es danach). Liefert die Zahl der vorgemerkten."""
+    with _vormerk_sperre:
+        _vorgemerkt.update(hashes)
+        n = len(_vorgemerkt)
+    if not iphone_zustand['laeuft']: _vorgemerkte_starten()   # inzwischen fertig geworden
+    return n
+
+def _vorgemerkte_starten():
+    with _vormerk_sperre:
+        if not _vorgemerkt or iphone_zustand['laeuft']: return
+        hashes = list(_vorgemerkt); _vorgemerkt.clear()
+    if iphone_loeschen(hashes) is None:   # doch belegt: wieder vormerken
+        with _vormerk_sperre: _vorgemerkt.update(hashes)
+
 def iphone_loeschen(hashes=None):
     """Startet im Hintergrund: sichere Dateien auf dem iPhone löschen (alle oder nur die mit diesen Hashes)."""
     if iphone_zustand['laeuft']: return None
@@ -264,7 +283,7 @@ def iphone_loeschen(hashes=None):
     finally: con.close()
     if not zeilen: return 0
     iphone_zustand.update(laeuft=True, art='loeschen', schritt='Smartphone suchen …', fertig=0, gesamt=len(zeilen), neu=0, geloescht=0,
-                          fehler=None, ende=None)
+                          anderes=0, fehler=None, ende=None)
     threading.Thread(target=_loeschen_lauf, args=(zeilen,), daemon=True).start()
     return len(zeilen)
 
@@ -288,6 +307,8 @@ def _loeschen_lauf(zeilen):
             elif art == 'fehler':
                 iphone_zustand['fehler'] = FEHLER.get(m.get('code'), m.get('code')).format(name=m.get('name', ''))
                 if m.get('code') == 'nicht_gefunden': iphone_zustand['fertig'] += 1
+            elif art == 'anderes_geraet':   # Ordner gibt es auf diesem Gerät nicht (stammt z. B. vom iPhone, jetzt ist Android dran)
+                iphone_zustand['fertig'] += 1; iphone_zustand['anderes'] = iphone_zustand.get('anderes', 0) + 1
             elif art == 'neben':   # .AAE o. Ä. ohne zugehöriges Bild mit entfernt (kein Bild, liegt nicht im Album)
                 iphone_zustand['schritt'] = f"Nebendateien aufräumen: {m.get('name')}"
             elif art == 'verschoben':
@@ -317,6 +338,7 @@ def _loeschen_lauf(zeilen):
         con.close()
         print(f"Auf dem iPhone gelöscht: {iphone_zustand['geloescht']} von {len(zeilen)}", flush=True)
         iphone_zustand.update(laeuft=False, schritt='fertig', ende=time.strftime('%H:%M'))
+        _vorgemerkte_starten()
 
 # ---------- Welches Smartphone ist angeschlossen? (nur für die Beschriftung) ----------
 def geraet_name():
@@ -401,3 +423,4 @@ def _iphone_lauf(seit):
         if proc and proc.poll() is None: proc.kill()
         con.close()
         iphone_zustand.update(laeuft=False, schritt='fertig', ende=time.strftime('%H:%M'))
+        _vorgemerkte_starten()   # während des Abrufs importiert und „danach löschen“ gewählt

@@ -8,6 +8,8 @@ Hier steht, was sich an Bildband geändert hat, das Neueste zuerst.
 
 ### Import und Smartphone
 
+- **Behoben:** „Nach dem Import auf dem Smartphone löschen“ fiel aus, wenn beim Ende des Imports noch ein Abruf lief. Jetzt merkt Bildband das Löschen vor und startet es automatisch, sobald der Abruf fertig ist.
+- **Verbessert:** Beim Löschen auf dem Smartphone übergeht Bildband Dateien, die von einem anderen Gerät stammen (z. B. vom iPhone, während ein Android angeschlossen ist), ohne Fehlermeldung.
 - **Neu:** Ganze Ordner samt Unterordnern lassen sich auf die Import-Seite ziehen, auch mehrere auf einmal. Nebendateien wie .AAE übergeht Bildband dabei.
 - **Neu:** Der Knopf „⤼ Schon im Album überspringen“ nimmt alle Dateien aus dem Eingang, die schon im Album liegen.
 - **Neu:** Eine Anleitung erklärt, wie man Bilder vom PC importiert, wenn der Abruf per USB-Kabel hakt.

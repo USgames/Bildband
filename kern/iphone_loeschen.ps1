@@ -78,7 +78,9 @@ foreach ($zeile in [IO.File]::ReadAllLines($Liste)) {
     $ordnerName, $name, $groesse = $zeile -split "`t"
     $groesse = [int64]$groesse
     $o = $ordnerNach[$ordnerName]
-    $it = if ($o) { Finde $o $name } else { $null }
+    # Ordner gibt es auf diesem Geraet gar nicht: Datei stammt von einem anderen Smartphone, still uebergehen
+    if (-not $o) { Melde @{ art = 'anderes_geraet'; name = $name }; continue }
+    $it = Finde $o $name
     if (-not $it) { Melde @{ art = 'fehler'; code = 'nicht_gefunden'; name = $name; weiter = $true }; continue }
     if ((Eigenschaft $it 'System.Size') -ne $groesse) { Melde @{ art = 'fehler'; code = 'nicht_gefunden'; name = $name; weiter = $true }; continue }
 

@@ -178,9 +178,11 @@ const iphoneWarnung = (n) => `${dateien(n)} auf dem Smartphone löschen?\n\n` +
 
 async function iphoneLoeschenStarten(hashes) {
   try {
-    const e = await postJson('/api/eingang/iphone_loeschen', hashes ? { hashes } : {});
-    if (e.anzahl) meldung(`${dateien(e.anzahl)} werden auf dem Smartphone gelöscht …`);
-    return e.anzahl;
+    // Nach einem Import (hashes gesetzt): läuft am Smartphone noch etwas, merkt der Server das Löschen vor und startet es danach
+    const e = await postJson('/api/eingang/iphone_loeschen', hashes ? { hashes, vormerken: true } : {});
+    if (e.anzahl) meldung(`${dateien(e.anzahl)} werden auf dem ${geraetWort} gelöscht …`);
+    else if (e.vorgemerkt) meldung(`${dateien(e.vorgemerkt)} zum Löschen vorgemerkt. Bildband löscht sie auf dem ${geraetWort}, sobald der laufende Vorgang fertig ist.`);
+    return e.anzahl || e.vorgemerkt || 0;
   } catch (e) { alert(e.message); return 0; }
 }
 

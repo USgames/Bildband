@@ -398,7 +398,9 @@ class Handler(BaseHTTPRequestHandler):
             hashes = daten.get('hashes')
             if hashes is not None: hashes = [h for h in hashes if isinstance(h, str) and re.fullmatch(r'[0-9a-f]{64}', h)]
             n = eingang.iphone_loeschen(hashes)
-            if n is None: return self._fehler(409, 'Das iPhone ist gerade beschäftigt. Bitte warten, bis der laufende Vorgang fertig ist.')
+            if n is None and hashes and daten.get('vormerken'):   # nach einem Import: läuft noch etwas, danach automatisch löschen
+                return self._json({'anzahl': 0, 'vorgemerkt': eingang.iphone_loeschen_vormerken(hashes)})
+            if n is None: return self._fehler(409, 'Das Smartphone ist gerade beschäftigt. Bitte warten, bis der laufende Vorgang fertig ist.')
             return self._json({'anzahl': n})
         if was == 'einstellung':   # Kästchen „Nach dem Import auf dem iPhone löschen“ merken (gilt auch nach Neustart)
             if 'iphone_nach_import_loeschen' not in daten: return self._fehler(400, 'unbekannte Einstellung')
