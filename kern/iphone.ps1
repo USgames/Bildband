@@ -6,7 +6,10 @@
 # - Fotos liegen unter "Internal Storage" in Monatsordnern wie 202605_a (kein DCIM).
 # - FolderItem.Size ist 0 und ModifyDate 1899; die echten Werte liefern System.Size und System.DateModified.
 # - Ist das iPhone gesperrt, bleibt die Kopie bei 0 Byte stehen: dann sofort abbrechen statt ewig zu warten.
-param([string]$Ziel, [string]$Bekannt, [string]$Seit)
+param([string]$Ziel, [string]$Bekannt, [string]$Seit, [string]$Endungen)
+# Nur Bilder und Videos holen (Liste von Python, z. B. ".jpg,.heic,.mov"); .AAE (Bearbeitungsdaten des iPhones) usw. nicht
+$erlaubt = @{}
+foreach ($x in ($Endungen -split ',')) { if ($x) { $erlaubt[$x.ToLower()] = 1 } }
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
@@ -53,6 +56,7 @@ foreach ($o in ($ordnerListe | Sort-Object Name)) {
     Melde @{ art = 'suche'; i = $nr; n = $ordnerListe.Count; name = $o.Name; gefunden = $neu.Count }
     foreach ($it in $o.GetFolder.Items()) {
         if ($it.IsFolder) { continue }
+        if ($erlaubt.Count -and -not $erlaubt.ContainsKey([IO.Path]::GetExtension($it.Name).ToLower())) { continue }
         $groesse = Eigenschaft $it 'System.Size'
         $datum = Eigenschaft $it 'System.DateModified'
         $schluessel = "$($it.Name)|$groesse"
@@ -66,6 +70,7 @@ Melde @{ art = 'gesamt'; n = $neu.Count }
 $tmp = Join-Path $Ziel 'kopie'
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $tmpNs = $sh.NameSpace($tmp)
+$fehlerFolge = 0   # mehrere Fehlschlaege hintereinander: Geraet gesperrt oder getrennt -> abbrechen; ein einzelner: ueberspringen
 foreach ($e in $neu) {
     $it = $e.item
     Get-ChildItem -LiteralPath $tmp -File | Remove-Item -Force
@@ -92,9 +97,15 @@ foreach ($e in $neu) {
     }
     if (-not $datei) {
         Get-ChildItem -LiteralPath $tmp -File | Remove-Item -Force -ErrorAction SilentlyContinue
-        Melde @{ art = 'fehler'; code = 'kopie'; name = $it.Name }
-        exit 0   # nicht weiter versuchen: bei gesperrtem iPhone wuerde jede Datei haengen
+        $fehlerFolge++
+        if ($fehlerFolge -ge 3) {
+            Melde @{ art = 'fehler'; code = 'kopie'; name = $it.Name }
+            exit 0   # nicht weiter versuchen: bei gesperrtem Geraet wuerde jede Datei haengen
+        }
+        Melde @{ art = 'uebersprungen'; name = $it.Name }   # einzelne Datei klemmt: weiter mit der naechsten
+        continue
     }
+    $fehlerFolge = 0
     $einzeln = Join-Path $Ziel ([guid]::NewGuid().ToString() + '.teil')
     Move-Item -LiteralPath $datei.FullName -Destination $einzeln
     Melde @{ art = 'datei'; pfad = $einzeln; name = $datei.Name; original = $it.Name; schluessel = $e.schluessel; mtime = $mtime;

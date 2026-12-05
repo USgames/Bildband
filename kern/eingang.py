@@ -27,7 +27,7 @@ FEHLER = {
     'kein_geraet': 'Kein Smartphone gefunden. Bitte per Kabel anschließen und entsperren. iPhone: auf „Vertrauen“ tippen. '
                    'Android: in der USB-Meldung „Dateiübertragung“ wählen. Erscheint es im Explorer unter „Dieser PC“?',
     'gesperrt': 'Das Smartphone zeigt keine Fotos. Bitte entsperren (iPhone: „Vertrauen“ antippen, Android: „Dateiübertragung“ wählen), dann noch einmal.',
-    'kopie': '„{name}“ ließ sich nicht kopieren, der Abruf wurde angehalten. Meist ist das Smartphone gesperrt: '
+    'kopie': 'Mehrere Dateien hintereinander ließen sich nicht kopieren (zuletzt „{name}“), der Abruf wurde angehalten. Meist ist das Smartphone gesperrt: '
              'Bitte entsperrt lassen (Bildschirmsperre ggf. kurz auf „Nie“) und noch einmal „Vom Smartphone holen“ – Bereits Geholtes wird übersprungen.',
     'nicht_gefunden': '„{name}“ ist nicht mehr auf dem Smartphone (schon gelöscht?).',
     'verschieben': '„{name}“ ließ sich nicht vom Smartphone nehmen, das Löschen wurde angehalten. Ist das Smartphone entsperrt?',
@@ -341,7 +341,7 @@ def iphone_holen(seit=None):
     return True
 
 def _iphone_lauf(seit):
-    con = db.verbinden(); proc = None
+    con = db.verbinden(); proc = None; uebersprungen = []
     try:
         os.makedirs(ORDNER, exist_ok=True)
         tmp = os.path.join(ORDNER, '.iphone'); os.makedirs(tmp, exist_ok=True)
@@ -351,7 +351,8 @@ def _iphone_lauf(seit):
         # Einträge ohne Prüfsumme (aus der Zeit vor dem Löschen-Feature) werden noch einmal geholt,
         # damit Bildband weiß, welche iPhone-Datei zu welchem Bild gehört; doppelte landen nicht zweimal im Eingang.
         proc = subprocess.Popen(['powershell.exe', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', PS_SKRIPT,
-                                 '-Ziel', tmp, '-Bekannt', bekannt, '-Seit', seit or ''],
+                                 '-Ziel', tmp, '-Bekannt', bekannt, '-Seit', seit or '',
+                                 '-Endungen', ','.join(sorted(index.BILD | index.VIDEO))],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         for zeile in proc.stdout:
             try: m = json.loads(zeile.decode('utf-8-sig').strip() or '{}')
@@ -366,6 +367,8 @@ def _iphone_lauf(seit):
                                              + (f" ({mo[2]}/{mo[1]})" if mo else '') + f", bisher {m.get('gefunden', 0)} neue gefunden")
             elif art == 'gesamt': iphone_zustand.update(gesamt=m.get('n', 0), schritt='Aufnahmen holen')
             elif art == 'fehler': iphone_zustand['fehler'] = FEHLER.get(m.get('code'), m.get('code')).format(name=m.get('name', ''))
+            elif art == 'uebersprungen':   # einzelne Datei ließ sich nicht kopieren: weiter, beim nächsten Abruf neuer Versuch
+                iphone_zustand['fertig'] += 1; uebersprungen.append(m.get('name') or '?')
             elif art == 'datei':
                 iphone_zustand['fertig'] += 1
                 p = m.get('pfad'); h = None
@@ -382,6 +385,12 @@ def _iphone_lauf(seit):
         proc.wait()
         if proc.returncode and not iphone_zustand['fehler']:
             iphone_zustand['fehler'] = (proc.stderr.read().decode('utf-8', 'replace').strip()[:400] or f'Abbruch (Code {proc.returncode})')
+        if uebersprungen and not iphone_zustand['fehler']:
+            namen = ', '.join(f'„{n}“' for n in uebersprungen[:5]) + (' …' if len(uebersprungen) > 5 else '')
+            iphone_zustand['fehler'] = (f"{iphone_zustand['neu']} neu geholt. {len(uebersprungen)} "
+                                        f"{'Datei ließ' if len(uebersprungen) == 1 else 'Dateien ließen'} sich nicht kopieren und "
+                                        f"{'wurde' if len(uebersprungen) == 1 else 'wurden'} übersprungen: {namen}. "
+                                        'Beim nächsten Abruf versucht Bildband sie noch einmal.')
         if not iphone_zustand['fehler']:
             db.einstellung_speichern(iphone_zuletzt=time.strftime('%Y-%m-%d'))
     except Exception as e:
