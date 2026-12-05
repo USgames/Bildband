@@ -332,7 +332,16 @@ async function zeigeDubletten() {
                 const beschr = (g.dateien.length > 1 ? `Alle ${g.dateien.length} Kopien im Album` : 'Die Datei im Album') + `\n\n${albumText}\n\n` +
                   (g.archiv.length ? `Danach liegt der Inhalt nur noch im Archiv (wird im Album nicht angezeigt):\n${archivText}\n\n` : '');
                 if (await loeschen(g.dateien.map((d) => d.id), beschr, { nachher: neuLaden })) neuLaden();
-              } })) : null),
+              } }),
+            g.archiv.length ? el('button', { class: 'link-knopf gefahr', type: 'button', text: `alles löschen (${n})`, onclick: async () => {
+              // zusätzliche Ja/Nein-Abfrage: danach gibt es keine Kopie mehr, weder im Album noch im Archiv
+              if (!await jaNein('Alle Kopien löschen?',
+                `Alle ${n} Kopien dieses Inhalts kommen in den Papierkorb: ${g.dateien.length} im Album und ${g.archiv.length} im Archiv. ` +
+                'Danach gibt es keine Kopie mehr, weder im Album noch im Archiv. Bis zum Leeren des Papierkorbs lässt sich alles wiederherstellen.',
+                'Ja, alles löschen')) return;
+              const beschr = `Alle ${n} Kopien\n\nIm Album:\n${albumText}\n\nIm Archiv:\n${archivText}\n\n`;
+              if (await loeschen(g.dateien.map((d) => d.id), beschr, { archiv: g.archiv.map((a) => a.w), nachher: neuLaden })) neuLaden();
+            } }) : null) : null),
         el('div', { class: 'gruppe-bilder' }, ...g.dateien.map((_, i) => kachel(g.dateien, i))),
         orte));
     }
