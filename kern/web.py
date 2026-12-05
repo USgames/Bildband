@@ -234,6 +234,15 @@ class Handler(BaseHTTPRequestHandler):
             except sicherung.SicherungFehler as e:
                 return self._fehler(409, str(e))
             return self._fehler(404, 'unbekannt')
+        # Album neu einlesen (z. B. nach Kopieren im Explorer): nur lesen, unveränderte Dateien werden übersprungen
+        if weg == '/api/index/neu':
+            if not (self.headers.get('Content-Type') or '').startswith('application/json'): return self._fehler(400, 'ungültige Anfrage')
+            if index.zustand['laeuft']: return self._json({'ok': True, 'lief_schon': True})
+            if sicherung.zustand['laeuft']: return self._fehler(409, 'Gerade läuft eine Sicherung. Danach bitte noch einmal.')
+            if not os.path.isdir(self.album): return self._fehler(409, 'Das Album wurde nicht gefunden. Ist die Platte angesteckt?')
+            spaeter = index._sperre.locked()   # Fingerabdrücke laufen noch: Einlesen folgt direkt danach
+            threading.Thread(target=index.aufbauen, args=(self.album,), daemon=True).start()
+            return self._json({'ok': True, 'spaeter': spaeter})
         # Album-Ordner umstellen (z. B. nach Neuinstallation oder Umzug auf eine andere Platte) – nur am PC selbst
         if weg == '/api/album/setzen':
             if not self._lokal(): return self._fehler(403, 'Den Album-Ordner kann man nur am PC ändern, auf dem Bildband läuft.')

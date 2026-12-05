@@ -17,6 +17,7 @@ AUSLASSEN = {'_Archiv'}                     # oberste Ordner, die nicht in den I
 DUPLIKATE = os.path.join('_Archiv', 'Duplikate')   # wird nur für Dubletten-Hinweise gelesen
 
 zustand = {'laeuft': False, 'schritt': '', 'fertig': 0, 'gesamt': 0, 'zeit': None}
+_nochmal = False   # Einlesen angefordert, während der Index noch lief
 hash_zustand = {'laeuft': False, 'fertig': 0, 'gesamt': 0, 'bytes_fertig': 0, 'bytes_gesamt': 0}
 _sperre = threading.Lock()
 
@@ -128,9 +129,13 @@ def _umzuege_finden(album, neue, alt_zeilen):
 def aufbauen(album, neu=False, mit_hash=True):
     """Index anlegen oder aktualisieren. Unveränderte Dateien (Größe + Zeit) werden übernommen,
     verschobene/umbenannte Dateien behalten ihre ID. Danach werden fehlende Fingerabdrücke berechnet."""
-    if not _sperre.acquire(blocking=False): return
+    global _nochmal
+    if not _sperre.acquire(blocking=False):
+        _nochmal = True   # läuft schon (z. B. Fingerabdrücke): danach noch einmal einlesen
+        return
+    _nochmal = False
     try:
-        t0 = time.time(); zustand.update(laeuft=True, schritt='Dateien suchen', fertig=0, gesamt=0)
+        t0 = time.time(); zustand.update(laeuft=True, schritt='Dateien suchen', fertig=0, gesamt=0, ergebnis=None)
         con = db.verbinden()
         if neu: con.execute('DELETE FROM dateien'); con.execute('DELETE FROM weitere'); con.commit()
         alt_zeilen = {r['rel']: r for r in con.execute('SELECT id, rel, groesse, mtime, hash, datum, kamera FROM dateien')}
@@ -201,7 +206,8 @@ def aufbauen(album, neu=False, mit_hash=True):
         con.close()
         zustand.update(schritt=f'fertig: {len(funde)} Dateien, {len(neu_oder_geaendert)} neu/geändert, '
                                f'{len(umzuege)} verschoben/umbenannt, {len(weg)} entfernt',
-                       zeit=round(time.time() - t0))
+                       zeit=round(time.time() - t0),
+                       ergebnis={'dateien': len(funde), 'neu': len(neu_oder_geaendert), 'verschoben': len(umzuege), 'entfernt': len(weg)})
         zustand['laeuft'] = False
         if mit_hash: fingerabdruecke(album)
         try:
@@ -213,6 +219,7 @@ def aufbauen(album, neu=False, mit_hash=True):
     finally:
         zustand['laeuft'] = False
         _sperre.release()
+    if _nochmal: aufbauen(album, mit_hash=mit_hash)   # wurde währenddessen angefordert
 
 def fingerabdruecke(album):
     """Fehlende SHA-256 berechnen, kleine Dateien zuerst (Bilder sind so schnell fertig, große Videos zuletzt).
