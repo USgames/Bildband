@@ -1,7 +1,7 @@
 """HTTP-Server: liefert Oberfläche, JSON-API, Vorschaubilder und Originale (nur per Datei-ID)."""
 import os, json, re, time, mimetypes, threading, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from . import db, index, vorschau, papierkorb, ordner, tags, eingang, umwandeln
+from . import db, index, vorschau, papierkorb, ordner, tags, eingang, umwandeln, sicherung
 
 WEB = os.path.join(db.PROJEKT, 'web')
 STATISCH = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -193,6 +193,23 @@ class Handler(BaseHTTPRequestHandler):
             print('Bildband wurde über die Oberfläche beendet.', flush=True)
             threading.Thread(target=self.server.shutdown, daemon=True).start()
             return
+        # Sicherung auf eine andere Platte und Zurückspielen – nur am PC selbst
+        if weg.startswith('/api/sicherung/'):
+            if not self._lokal(): return self._fehler(403, 'Die Sicherung lässt sich nur am PC bedienen, auf dem Bildband läuft.')
+            if not (self.headers.get('Content-Type') or '').startswith('application/json'): return self._fehler(400, 'ungültige Anfrage')
+            was = weg[len('/api/sicherung/'):]
+            try:
+                if was == 'starten': return self._json(sicherung.starten(self.album, daten.get('wurzel'), daten.get('modus', 'aktualisieren')))
+                if was == 'abbrechen': sicherung.abbrechen(); return self._json({'ok': True})
+                if was == 'zurueckspielen':
+                    if not self.loeschen_erlaubt: return self._fehler(403, 'Änderungen am Album sind abgeschaltet (--ohne-loeschen).')
+                    def neues_album(pfad):
+                        db.einstellung_speichern(album=pfad); Handler.album = pfad
+                    return self._json(sicherung.zurueck_starten(self.album, daten.get('wurzel'), daten.get('ziel'),
+                                                                bool(daten.get('tags', True)), bool(daten.get('als_album')), neues_album))
+            except sicherung.SicherungFehler as e:
+                return self._fehler(409, str(e))
+            return self._fehler(404, 'unbekannt')
         # Video, das der Browser nicht abspielen kann (z. B. AVI, MPG, WMV), im Standard-Videoplayer des PCs öffnen – nur am PC selbst.
         # Nur lesend; verlangt JSON, damit fremde Webseiten das nicht per einfachem Formular auslösen können.
         if weg == '/api/abspielen':
@@ -393,7 +410,21 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({'index': index.zustand, 'hash': index.hash_zustand, 'anzahl': n, 'lokal': self._lokal(),
                                    'loeschen': self.loeschen_erlaubt, 'papierkorb': pk,
                                    'eingang': eingang.anzahl(con), 'iphone': eingang.iphone_zustand,
-                                   'ffmpeg': bool(umwandeln.ffmpeg())})
+                                   'ffmpeg': bool(umwandeln.ffmpeg()), 'album_fehlt': not os.path.isdir(self.album),
+                                   'album': self.album if self._lokal() else None, 'sicherung_laeuft': sicherung.zustand['laeuft']})
+            if was.startswith('sicherung'):
+                if not self._lokal(): return self._fehler(403, 'Die Sicherung lässt sich nur am PC bedienen, auf dem Bildband läuft.')
+                try:
+                    if was == 'sicherung':
+                        n, g = con.execute('SELECT COUNT(*), COALESCE(SUM(groesse), 0) FROM dateien').fetchone()
+                        return self._json({'laufwerke': sicherung.laufwerke(self.album), 'stand': sicherung.stand(),
+                                           'zuletzt': db.einstellungen().get('sicherung_zuletzt'),
+                                           'album': {'pfad': self.album, 'anzahl': n, 'bytes': g, 'fehlt': not os.path.isdir(self.album)}})
+                    if was == 'sicherung/stand': return self._json(sicherung.stand())
+                    if was == 'sicherung/plan': return self._json(sicherung.planen(self.album, q.get('wurzel'), q.get('modus', 'aktualisieren')))
+                    if was == 'sicherung/zurueck_plan': return self._json(sicherung.zurueck_planen(self.album, q.get('wurzel'), q.get('ziel')))
+                except sicherung.SicherungFehler as e:
+                    return self._fehler(409, str(e))
             m = re.fullmatch(r'video/(\d+)', was)   # Stand der Umwandlung eines Videos fürs Abspielen im Browser
             if m: return self._json(umwandeln.stand(int(m[1])))
             if was == 'eingang':

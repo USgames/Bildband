@@ -136,7 +136,13 @@ def aufbauen(album, neu=False, mit_hash=True):
         alt_zeilen = {r['rel']: r for r in con.execute('SELECT id, rel, groesse, mtime, hash, datum, kamera FROM dateien')}
         alt = {rel: (r['groesse'], r['mtime']) for rel, r in alt_zeilen.items()}
         alle_ordner = []
+        if not os.path.isdir(album):
+            zustand.update(schritt='Album nicht gefunden – Index unverändert'); con.close(); return
         funde = _suchen(album, '', AUSLASSEN, alle_ordner)
+        if not funde and len(alt) > 20:
+            # Album plötzlich leer (z. B. neue, leere Platte): Index nicht leeren, sonst gingen Zuordnungen verloren.
+            # Erst Dateien zurückspielen (Sicherung) – dann gleicht der nächste Index wieder ab.
+            zustand.update(schritt='Album ist leer – Index unverändert gelassen'); con.close(); return
         archiv = _suchen(album, DUPLIKATE) if os.path.isdir(os.path.join(album, DUPLIKATE)) else []
         vorhanden = {x[0] for x in funde}
         weg = [r for r in alt if r not in vorhanden]
@@ -198,6 +204,12 @@ def aufbauen(album, neu=False, mit_hash=True):
                        zeit=round(time.time() - t0))
         zustand['laeuft'] = False
         if mit_hash: fingerabdruecke(album)
+        try:
+            from . import tags
+            n, w = tags.ordner_tags_abgleichen()   # Ordnernamen als Tags auf den Stand des Albums bringen
+            if n or w: print(f'Ordner-Tags: {n} vergeben, {w} entfernt', flush=True)
+        except Exception as e:
+            print(f'Ordner-Tags nicht abgeglichen: {e}', flush=True)
     finally:
         zustand['laeuft'] = False
         _sperre.release()
