@@ -472,16 +472,43 @@ async function ordnerWaehlen(ueberschrift, erlaubt = () => true, { start } = {})
   });
 }
 
+// Album-Ordner umstellen (nur am PC selbst): vorher prüfen, was im neuen Ordner liegt, dann Index neu abgleichen
+async function albumOrdnerAendern() {
+  const neu = prompt(`Aktueller Album-Ordner:\n${zustand.album || '(unbekannt)'}\n\nNeuer Album-Ordner (vollständiger Pfad, z. B. D:\\Meine Bilder):`, zustand.album || '');
+  if (neu == null || !neu.trim()) return;
+  let p;
+  try { p = await holeJson('/api/album/pruefen?pfad=' + encodeURIComponent(neu.trim())); }
+  catch (e) { alert(e.message); return; }
+  if (p.fehler) { alert(p.fehler); return; }
+  if (p.gleich) { meldung('Das ist schon der aktuelle Album-Ordner.'); return; }
+  const medien = `${p.mindestens ? 'mindestens ' : ''}${zahl(p.medien)} ${p.medien === 1 ? 'Bild oder Video' : 'Bilder und Videos'}`;
+  let urteil;
+  if (!p.probe) urteil = 'Bildband kennt noch keine Dateien. Der Index wird neu aufgebaut.';
+  else if (p.probe_gefunden / p.probe >= 0.9) urteil = `Das sieht nach demselben Album aus: ${zahl(p.probe_gefunden)} von ${zahl(p.probe)} geprüften bekannten Dateien liegen dort am selben Platz. Tags und Favoriten bleiben erhalten.`;
+  else if (!p.medien) urteil = 'Der Ordner enthält keine Bilder oder Videos. Bildband lässt den Index dann unverändert, bis Dateien da sind (z. B. nach „Sicherung zurückspielen“).';
+  else urteil = `Achtung: Nur ${zahl(p.probe_gefunden)} von ${zahl(p.probe)} geprüften bekannten Dateien liegen dort. Dateien, die fehlen, verschwinden aus der Ansicht. Ihre Tags und Favoriten bleiben gespeichert und kommen zurück, sobald die Dateien wieder im Album liegen.`;
+  if (!confirm(`Neuer Album-Ordner:\n${p.pfad}\n\nDarin: ${medien}.\n\n${urteil}\n\nBildband schreibt dabei nichts in den Ordner. Umstellen?`)) return;
+  try { await postJson('/api/album/setzen', { pfad: p.pfad }); }
+  catch (e) { alert(e.message); return; }
+  zustand.album = p.pfad; zustand.albumFehlt = false;
+  meldung('Album-Ordner umgestellt. Der Index wird abgeglichen …');
+  location.hash = '#/ordner/'; neuLaden();
+  indexLief = true; statusSpaeter(800);   // Fortschritt zeigen und nach dem Abgleich die Ansicht neu laden
+}
+
 function ordnerMenue(pfad, anzahl) {
-  if (!zustand.loeschenErlaubt) return null;
+  const albumWechsel = !pfad && zustand.lokal;
+  if (!zustand.loeschenErlaubt && !albumWechsel) return null;
   const knopf = (text, aktion, gefahr) => el('button', { type: 'button', class: 'menue-eintrag' + (gefahr ? ' gefahr' : ''), text,
     onclick: (e) => { e.target.closest('details').open = false; aktion(); } });
+  const darf = zustand.loeschenErlaubt;
   return el('details', { class: 'menue' }, el('summary', { class: 'knopf klein', text: 'Ordner …' }),
     el('div', { class: 'menue-liste' },
-      knopf('＋ Neuer Unterordner', () => neuerOrdner(pfad)),
-      pfad ? knopf('Umbenennen', () => ordnerUmbenennen(pfad)) : null,
-      pfad ? knopf('Verschieben nach …', () => ordnerVerschieben(pfad)) : null,
-      pfad ? knopf('Ordner löschen', () => ordnerLoeschen(pfad, anzahl), true) : null));
+      darf ? knopf('＋ Neuer Unterordner', () => neuerOrdner(pfad)) : null,
+      darf && pfad ? knopf('Umbenennen', () => ordnerUmbenennen(pfad)) : null,
+      darf && pfad ? knopf('Verschieben nach …', () => ordnerVerschieben(pfad)) : null,
+      darf && pfad ? knopf('Ordner löschen', () => ordnerLoeschen(pfad, anzahl), true) : null,
+      albumWechsel ? knopf('Album-Ordner ändern …', albumOrdnerAendern) : null));
 }
 
 async function zeigeOrdner(pfad) {
@@ -502,7 +529,9 @@ async function zeigeOrdner(pfad) {
   if (!pfad && zustand.albumFehlt) {
     kinder.push(el('div', { class: 'sich-box warnung' },
       el('strong', { text: `Das Album wurde nicht gefunden${zustand.album ? ': ' + zustand.album : ''}.` }),
-      el('p', { text: 'Ist die Platte angesteckt? Danach Bildband neu starten. Ist sie defekt: ' }, el('a', { href: '#/sicherung', text: 'Sicherung zurückspielen' }))));
+      el('p', { text: 'Ist die Platte angesteckt? Danach Bildband neu starten. Liegt das Album jetzt woanders: ' },
+        el('button', { type: 'button', class: 'link-knopf', text: 'Album-Ordner ändern', onclick: albumOrdnerAendern }),
+        document.createTextNode('. Ist die Platte defekt: '), el('a', { href: '#/sicherung', text: 'Sicherung zurückspielen' }))));
   }
   if (d.ordner.length) {
     kinder.push(el('div', { class: 'karten' }, ...d.ordner.map((o) =>
@@ -849,6 +878,8 @@ let warLokal = false;
 
 // Status anzeigen, solange der Index aufgebaut wird bzw. Fingerabdrücke berechnet werden
 let indexLief = false;
+let statusTimer = null;
+function statusSpaeter(ms) { clearTimeout(statusTimer); statusTimer = setTimeout(pruefeStatus, ms); }   // immer nur ein Timer
 async function pruefeStatus() {
   if (beendet) return;
   try {
@@ -859,7 +890,7 @@ async function pruefeStatus() {
     if (s.index.laeuft) {
       indexLief = true; statusEl.hidden = false; statusEl.removeAttribute('title');
       statusEl.textContent = `Index: ${s.index.schritt}` + (s.index.gesamt ? ` ${zahl(s.index.fertig)}/${zahl(s.index.gesamt)}` : '');
-      setTimeout(pruefeStatus, 2000); return;
+      statusSpaeter(2000); return;
     }
     if (indexLief) { indexLief = false; route(); }   // Index fertig: Ansicht neu laden
     const h = s.hash;
@@ -868,16 +899,16 @@ async function pruefeStatus() {
       statusEl.hidden = false;
       statusEl.textContent = `Fingerabdrücke ${p} %`;
       statusEl.title = `Dubletten-Prüfung: ${zahl(h.fertig)} von ${zahl(h.gesamt)} Dateien`;
-      setTimeout(pruefeStatus, 5000); return;
+      statusSpaeter(5000); return;
     }
     statusEl.hidden = true;
-    setTimeout(pruefeStatus, 30000);   // ab und zu prüfen, ob der Server noch läuft
+    statusSpaeter(30000);   // ab und zu prüfen, ob der Server noch läuft
   } catch {
     statusEl.hidden = false; statusEl.dataset.aus = '1';
     statusEl.title = 'Der Server ist beendet. Starten mit „Bildband starten.bat“.';
     statusEl.replaceChildren('Bildband läuft nicht', warLokal ? el('a', { class: 'status-link', href: 'bildband://start', text: ' – starten' }) : '');
     beendenKnopf.hidden = true;
-    setTimeout(pruefeStatus, 5000);
+    statusSpaeter(5000);
   }
 }
 
