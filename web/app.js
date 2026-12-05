@@ -496,14 +496,26 @@ async function albumOrdnerAendern() {
   indexLief = true; statusSpaeter(800);   // Fortschritt zeigen und nach dem Abgleich die Ansicht neu laden
 }
 
+// Album neu einlesen, z. B. nachdem im Explorer Dateien hineinkopiert wurden. Ergebnis kommt als Meldung, sobald der Index fertig ist.
+let einlesenMelden = false;
+async function neuEinlesen() {
+  let r;
+  try { r = await postJson('/api/index/neu', {}); }
+  catch (e) { alert(e.message); return; }
+  einlesenMelden = true;
+  if (r.spaeter) { meldung('Bildband berechnet gerade noch Fingerabdrücke. Danach liest es das Album automatisch neu ein.'); statusSpaeter(2000); return; }
+  meldung('Album wird neu eingelesen …');
+  indexLief = true; statusSpaeter(500);
+}
+
 function ordnerMenue(pfad, anzahl) {
   const albumWechsel = !pfad && zustand.lokal;
-  if (!zustand.loeschenErlaubt && !albumWechsel) return null;
   const knopf = (text, aktion, gefahr) => el('button', { type: 'button', class: 'menue-eintrag' + (gefahr ? ' gefahr' : ''), text,
     onclick: (e) => { e.target.closest('details').open = false; aktion(); } });
   const darf = zustand.loeschenErlaubt;
   return el('details', { class: 'menue' }, el('summary', { class: 'knopf klein', text: 'Ordner …' }),
     el('div', { class: 'menue-liste' },
+      knopf('⟳ Neu einlesen', neuEinlesen),
       darf ? knopf('＋ Neuer Unterordner', () => neuerOrdner(pfad)) : null,
       darf && pfad ? knopf('Umbenennen', () => ordnerUmbenennen(pfad)) : null,
       darf && pfad ? knopf('Verschieben nach …', () => ordnerVerschieben(pfad)) : null,
@@ -892,7 +904,19 @@ async function pruefeStatus() {
       statusEl.textContent = `Index: ${s.index.schritt}` + (s.index.gesamt ? ` ${zahl(s.index.fertig)}/${zahl(s.index.gesamt)}` : '');
       statusSpaeter(2000); return;
     }
-    if (indexLief) { indexLief = false; route(); }   // Index fertig: Ansicht neu laden
+    if (indexLief) {   // Index fertig: Ansicht neu laden
+      indexLief = false; route(null, { oben: false });
+      if (einlesenMelden) {
+        einlesenMelden = false;
+        const e = s.index.ergebnis;
+        if (!e) meldung(s.index.schritt || 'Neu eingelesen.');
+        else {
+          const teile = [e.neu ? `${zahl(e.neu)} neu oder geändert` : null, e.verschoben ? `${zahl(e.verschoben)} verschoben` : null,
+            e.entfernt ? `${zahl(e.entfernt)} nicht mehr da` : null].filter(Boolean);
+          meldung(teile.length ? `Neu eingelesen: ${teile.join(', ')}.` : 'Neu eingelesen: keine Änderungen.');
+        }
+      }
+    }
     const h = s.hash;
     if (h.laeuft) {
       const p = h.bytes_gesamt ? Math.floor(100 * h.bytes_fertig / h.bytes_gesamt) : 0;
