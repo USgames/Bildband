@@ -167,7 +167,7 @@ async function iphoneLoeschenStarten(hashes) {
 // Kästchen „Nach dem Import auf dem iPhone löschen“ (oben beim USB-Abruf und in der Eingangsleiste; beide teilen den Zustand)
 function loeschenKaestchen(titel) {
   const box = el('input', { type: 'checkbox', checked: nachImportLoeschen, onchange: () => {
-    if (box.checked && !confirm('Nach dem Import auf dem iPhone löschen?\n\n' +
+    if (box.checked && !confirm('Nach dem Import auf dem Smartphone löschen?\n\n' +
       'Gilt für Bilder, die per USB vom iPhone geholt wurden. Gelöscht wird erst, wenn die Kopie im Album per Prüfsumme bestätigt ist.\n\n' +
       'Achtung: Das Löschen über USB ist endgültig – die Bilder landen auf dem iPhone NICHT in „Zuletzt gelöscht“. ' +
       'Ist iCloud-Fotos eingeschaltet, verschwinden sie auch aus iCloud und von deinen anderen Geräten.')) box.checked = false;
@@ -176,7 +176,7 @@ function loeschenKaestchen(titel) {
     postJson('/api/eingang/einstellung', { iphone_nach_import_loeschen: box.checked })
       .catch((e) => alert(`Einstellung nicht gespeichert: ${e.message}`));
   } });
-  return el('label', { class: 'import-kaestchen', title: titel }, box, el('span', { text: 'Nach dem Import auf dem iPhone löschen' }));
+  return el('label', { class: 'import-kaestchen', title: titel }, box, el('span', { text: 'Nach dem Import auf dem Smartphone löschen' }));
 }
 
 // Läuft gerade ein Import (gesteuert von dieser Seite)? Dann kein zweiter Start und Warnung beim Neuladen/Schließen.
@@ -211,7 +211,7 @@ export async function zeigeImport(inhalt, ctx) {
     onchange: async () => { await hochladen(datei.files, (t) => { fortschritt.textContent = t; }); datei.value = ''; zeigeImport(inhalt, ctx); } });
   const hinzu = el('section', { class: 'import-hinzu' },
     el('button', { class: 'knopf haupt', type: 'button', text: '📷 Bilder hinzufügen …', onclick: () => datei.click() }), datei,
-    el('p', { class: 'hinweis klein', text: 'Am iPhone: Bildband im Browser öffnen, hier tippen und in der Fotoauswahl die gewünschten Bilder antippen. ' +
+    el('p', { class: 'hinweis klein', text: 'Am Smartphone (iPhone oder Android): Bildband im Browser öffnen, hier tippen und in der Fotoauswahl die gewünschten Bilder antippen. ' +
       'Am PC: Dateien auswählen oder einfach hierher ziehen.' }),
     fortschritt);
 
