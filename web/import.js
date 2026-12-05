@@ -513,7 +513,26 @@ export async function zeigeImport(inhalt, ctx) {
   zaehlen();
   inhalt.replaceChildren(...[kopf, hinzu,
     el('h2', { class: 'abschnitt', text: 'Im Eingang – antippen wählt aus' }),
-    schon ? el('p', { class: 'hinweis klein', text: `${zahl(schon)} ${schon === 1 ? 'Datei liegt' : 'Dateien liegen'} schon im Album (gleicher Inhalt). Beim Import werden sie übersprungen.` }) : null,
+    schon ? el('div', { class: 'schon-kasten' },
+      el('p', { text: `${zahl(schon)} ${schon === 1 ? 'Datei liegt' : 'Dateien liegen'} schon im Album (gleicher Inhalt). Beim Import werden sie übersprungen.` }),
+      el('button', { class: 'knopf klein', type: 'button', text: `⤼ Schon im Album überspringen (${zahl(schon)})`,
+        title: 'Diese Dateien aus dem Eingang nehmen. Im Album liegen sie ja schon.', onclick: async (e) => {
+          if (importLaeuft) { alert('Es läuft gerade ein Import. Bitte warten, bis er fertig ist.'); return; }
+          const ids = liste.filter((d) => d.a).map((d) => d.id);
+          if (!confirm(`${dateien(ids.length)} aus dem Eingang nehmen, weil sie schon im Album liegen?\n\n` +
+            'Gelöscht wird nur die Kopie im Eingang. Das Album bleibt unverändert.')) return;
+          e.target.disabled = true;
+          let n = 0;
+          try {
+            for (let i = 0; i < ids.length; i += 200) {
+              e.target.textContent = `Wird übersprungen … ${zahl(i)} / ${zahl(ids.length)}`;
+              n += (await postJson('/api/eingang/verwerfen', { ids: ids.slice(i, i + 200) })).anzahl;
+            }
+            meldung(`${dateien(n)} übersprungen – sie lagen schon im Album.`);
+          } catch (err) { alert(err.message); }
+          for (const id of ids) gewaehlt.delete(id);
+          zeigeImport(inhalt, ctx);
+        } })) : null,
     el('div', { class: 'titel-knoepfe import-wahl' },
       el('button', { class: 'knopf klein', type: 'button', text: 'Alle neuen auswählen', onclick: () => alle((d) => !d.a) }),
       el('button', { class: 'knopf klein', type: 'button', text: 'Alle', onclick: () => alle(() => true) }),

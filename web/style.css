@@ -313,6 +313,9 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .ablage-titel { font-size: 1.1rem; font-weight: 600; }
 .ablage-oder { color: var(--text2); font-size: .85rem; margin: 4px 0 !important; }
 .import-ablage .import-fortschritt:not(:empty) { display: block; margin-top: 10px; font-weight: 600; }
+.schon-kasten { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 10px; padding: 10px 14px;
+  background: var(--flaeche); border-left: 3px solid var(--akzent2); border-radius: var(--radius); color: var(--text2); font-size: .92rem; }
+.schon-kasten p { margin: 0; flex: 1 1 260px; }
 /* Ziehen gibt es nur mit Maus; am Touchgerät nur Auswählen erklären */
 .nur-touch { display: none; }
 @media (hover: none), (pointer: coarse) { .nur-maus { display: none; } .nur-touch { display: block; } .ablage-feld { min-height: 0; } }
