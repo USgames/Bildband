@@ -5,6 +5,7 @@ import { dublettenVergleich } from './dubletten.js';
 import { tagDialog, tagChip, favoritSetzen, alleTags } from './tags.js';
 import { zeigeImport } from './import.js';
 import { groessenSchalter } from './groesse.js';
+import { zeigeSicherung } from './sicherung.js';
 
 const inhalt = document.getElementById('inhalt');
 const pfadNav = document.getElementById('pfad');
@@ -495,7 +496,14 @@ async function zeigeOrdner(pfad) {
   }
   if (pfad) merkeOrdner(pfad);   // wird beim Import als Zielordner vorgeschlagen
   const kinder = [titel(teile.at(-1) || 'Album', d.anzahl, d.dateien.length ? groessenSchalter() : null,
-    d.dateien.length ? auswaehlenKnopf() : null, ordnerMenue(pfad, d.anzahl))];
+    d.dateien.length ? auswaehlenKnopf() : null,
+    !pfad && zustand.lokal ? el('a', { class: 'knopf klein', href: '#/sicherung', text: '💾 Sicherung', title: 'Album auf eine andere Platte sichern oder eine Sicherung zurückspielen' }) : null,
+    ordnerMenue(pfad, d.anzahl))];
+  if (!pfad && zustand.albumFehlt) {
+    kinder.push(el('div', { class: 'sich-box warnung' },
+      el('strong', { text: `Das Album wurde nicht gefunden${zustand.album ? ': ' + zustand.album : ''}.` }),
+      el('p', { text: 'Ist die Platte angesteckt? Danach Bildband neu starten. Ist sie defekt: ' }, el('a', { href: '#/sicherung', text: 'Sicherung zurückspielen' }))));
+  }
   if (d.ordner.length) {
     kinder.push(el('div', { class: 'karten' }, ...d.ordner.map((o) =>
       karte('#/ordner/' + kodiere(o.pfad), o.name, o.anzahl ? anzahlText(o.anzahl) : 'leer', o.titel))));
@@ -791,6 +799,7 @@ async function route(_e, { oben = true } = {}) {
     else if (art === 'dubletten' && rest[0] === 'aufraeumen') await zeigeAufraeumen();
     else if (art === 'dubletten') await zeigeDubletten();
     else if (art === 'papierkorb') await zeigePapierkorb();
+    else if (art === 'sicherung') await zeigeSicherung(inhalt, { el, setzePfad, setzeReiter });
     else if (art === 'tags') await zeigeTags(rest[0]);
     else if (art === 'favoriten') await zeigeTags('fav');
     else await zeigeOrdner(art === 'ordner' ? dekodiere(rest.join('/')) : '');
@@ -811,7 +820,7 @@ function importZaehler(n) {
 async function aktualisiereZustand() {
   try {
     const s = await holeJson('/api/status');
-    zustand.loeschenErlaubt = s.loeschen; zustand.papierkorb = s.papierkorb; zustand.lokal = s.lokal; zustand.ffmpeg = s.ffmpeg; importZaehler(s.eingang);
+    zustand.loeschenErlaubt = s.loeschen; zustand.papierkorb = s.papierkorb; zustand.lokal = s.lokal; zustand.ffmpeg = s.ffmpeg; zustand.albumFehlt = s.album_fehlt; zustand.album = s.album; importZaehler(s.eingang);
   } catch { /* egal */ }
 }
 
@@ -845,7 +854,7 @@ async function pruefeStatus() {
   try {
     const s = await holeJson('/api/status');
     beendenKnopf.hidden = !s.lokal; warLokal = s.lokal;
-    zustand.loeschenErlaubt = s.loeschen; zustand.papierkorb = s.papierkorb; zustand.lokal = s.lokal; zustand.ffmpeg = s.ffmpeg; importZaehler(s.eingang);
+    zustand.loeschenErlaubt = s.loeschen; zustand.papierkorb = s.papierkorb; zustand.lokal = s.lokal; zustand.ffmpeg = s.ffmpeg; zustand.albumFehlt = s.album_fehlt; zustand.album = s.album; importZaehler(s.eingang);
     if (statusEl.dataset.aus) { delete statusEl.dataset.aus; statusEl.hidden = true; route(); }   // wieder da
     if (s.index.laeuft) {
       indexLief = true; statusEl.hidden = false; statusEl.removeAttribute('title');

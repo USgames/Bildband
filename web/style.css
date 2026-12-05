@@ -348,3 +348,35 @@ body.import-offen .kachel .haken { display: grid; }
 .import-kaestchen { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 999px;
   border: 1px solid #a0453d; color: #ffb4ab; font-size: .9rem; cursor: pointer; }
 .import-kaestchen input { width: 22px; height: 22px; margin: 0; accent-color: #d9534f; }
+
+/* ---------- Sicherung ---------- */
+.sich-box { background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--radius); padding: 12px 14px; margin: 8px 0 14px; }
+.sich-box.warnung { border-color: #a0453d; background: #2a1c1b; }
+.sich-box p { margin: 6px 0 0; }
+.sich-abschnitt { margin-top: 28px; }
+.sich-abschnitt h2 { font-size: 1.15rem; margin: 0 0 6px; }
+.sich-abschnitt h3 { font-size: .95rem; color: var(--text2); margin: 18px 0 8px; font-weight: 600; }
+.sich-lw-liste, .sich-modi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.sich-lw-text strong { overflow-wrap: anywhere; }
+.sich-lw, .sich-modus { display: flex; gap: 12px; align-items: flex-start; min-height: 44px; padding: 10px 12px; cursor: pointer;
+  background: var(--flaeche); border: 1px solid var(--linie); border-radius: var(--radius); }
+.sich-lw:has(input:checked), .sich-modus:has(input:checked) { border-color: var(--akzent); background: var(--flaeche2); }
+.sich-lw.gesperrt { opacity: .6; cursor: not-allowed; }
+.sich-lw input, .sich-modus input { width: 20px; height: 20px; margin: 2px 0 0; flex: none; accent-color: var(--akzent); }
+.sich-lw-text, .sich-modus > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.sich-lw .klein, .sich-modus .klein, .sich-box.klein, p.klein, ul.klein { font-size: .88rem; }
+.sich-lw .klein { color: var(--text2); overflow-wrap: anywhere; }
+.sich-modus .klein { color: var(--text2); }
+.ok-text { color: #8fd18f !important; }
+.warn-text { color: #ffb4ab !important; }
+.sich-plan { margin: 12px 0 4px; }
+.sich-liste { margin: 0 0 8px; padding-left: 20px; }
+.sich-liste li { margin: 3px 0; }
+.sich-feld { width: 100%; max-width: 520px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linie);
+  background: var(--flaeche); color: var(--text); font: inherit; }
+.sich-kasten { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.sich-kasten input { width: 20px; height: 20px; accent-color: var(--akzent); }
+.sich-fortschritt .balken { height: 10px; background: var(--flaeche2); border-radius: 999px; overflow: hidden; margin: 10px 0 6px; }
+.sich-fortschritt .balken-fuell { height: 100%; background: var(--akzent); transition: width .5s; }
+.sich-fortschritt p.gedimmt { overflow-wrap: anywhere; }
+.sich-fortschritt .knopf { margin-top: 8px; }
