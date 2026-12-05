@@ -94,6 +94,7 @@ async function zeigeInfo() {
       knopf('⟲', 'Nach links drehen', () => drehen('links')).setAttribute('aria-label', 'Nach links drehen');
       knopf('⟳', 'Nach rechts drehen (R)', () => drehen('rechts')).setAttribute('aria-label', 'Nach rechts drehen');
     }
+    if (zustand.loeschenErlaubt && ordnerWahl) knopf('↦ Verschieben …', 'In einen anderen Ordner verschieben (V)', verschiebeAktuelles);
     knopf(teilenMoeglich() ? '⇪ Teilen' : '⬇ Herunterladen', teilenMoeglich() ? 'Über das Teilen-Menü weitergeben' : 'Original herunterladen',
       () => (teilenMoeglich() ? teilen : herunterladen)([d]));
     info.append(aktionen);
@@ -334,6 +335,31 @@ async function loeschAktuelles() {
 }
 loeschKnopf.addEventListener('click', loeschAktuelles);
 
+// Aktuelles Bild in einen anderen Ordner verschieben. Die Ordnerwahl kommt aus app.js (setzeOrdnerWahl), um einen Kreisimport zu vermeiden.
+// In einer Ordneransicht verlässt das Bild damit den Ordner: dann gleich das nächste zeigen (bequem beim Einsortieren).
+let ordnerWahl = null;
+export function setzeOrdnerWahl(fn) { ordnerWahl = fn; }
+async function verschiebeAktuelles() {
+  const d = liste[pos];
+  if (!d || !zustand.loeschenErlaubt || !ordnerWahl) return;
+  const ziel = await ordnerWahl(`„${d.n}“ verschieben nach …`, () => true);
+  if (ziel == null || liste[pos] !== d) return;
+  try {
+    const e = await postJson('/api/dateien/verschieben', { ids: [d.id], ziel });
+    if (e.fehler.length) { alert(`Nicht verschoben:\n\n${e.fehler[0]}`); return; }
+    if (!e.ok) { meldung('Das Bild liegt schon in diesem Ordner.'); return; }
+    geaendert = true;
+    meldung(`Verschoben nach „${ziel || 'Album'}“.`);
+    if (location.hash.startsWith('#/ordner/')) {   // aus diesem Ordner heraus: weiter mit dem nächsten Bild
+      buehne.replaceChildren();
+      liste.splice(pos, 1);
+      if (!liste.length) { schliessen(); return; }
+      if (pos >= liste.length) pos = liste.length - 1;
+      zeige();
+    } else zeigeInfo();   // z. B. Suche oder Zeitleiste: Bild bleibt, die Infos zeigen den neuen Ordner
+  } catch (err) { alert(err.message); }
+}
+
 // Favorit (Herz) und Tags des aktuellen Bildes
 const herz = document.getElementById('vb-favorit');
 function herzZeigen() {
@@ -368,6 +394,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Delete') { e.preventDefault(); loeschAktuelles(); }
   else if (e.key === ' ' && !e.target.closest?.('button, a, input')) { e.preventDefault(); schau ? schauStopp() : schauStart(); }
   else if (e.key === 'r') drehen('rechts');
+  else if (e.key === 'v') { e.preventDefault(); verschiebeAktuelles(); }
 });
 
 // Wischen (Touch und Maus): waagerecht blättern, nach unten schließen

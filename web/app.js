@@ -1,5 +1,5 @@
 // Bildband – Oberfläche: Ordner, Zeitleiste, Bildraster. Navigation über die Adresse (#/...).
-import { oeffneVollbild } from './vollbild.js';
+import { oeffneVollbild, setzeOrdnerWahl } from './vollbild.js';
 import { zustand, loeschen, wiederherstellen, postJson, meldung, medienUrl, herunterladen, teilen, teilenMoeglich } from './aktionen.js';
 import { zeigeKarte } from './karte.js';
 import { dublettenVergleich } from './dubletten.js';
@@ -490,6 +490,7 @@ const gemerkt = (k) => { try { return localStorage.getItem(k) || ''; } catch { r
 let letzterOrdner = gemerkt('bildband.ordner'), letzteWahl = gemerkt('bildband.wahl');
 const merkeOrdner = (p) => { letzterOrdner = p; try { localStorage.setItem('bildband.ordner', p); } catch { /* privat */ } };
 const merkeWahl = (p) => { letzteWahl = p; try { localStorage.setItem('bildband.wahl', p); } catch { /* privat */ } };
+setzeOrdnerWahl((...a) => ordnerWaehlen(...a));   // „Verschieben …“ im Vollbild nutzt dieselbe Ordnerwahl
 async function ordnerWaehlen(ueberschrift, erlaubt = () => true, { start } = {}) {
   let alle = null;   // für die Suche, wird erst bei Bedarf geladen
   return new Promise((fertig) => {

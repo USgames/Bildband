@@ -19,6 +19,7 @@ keine Cloud, keine Werbung und kein Tracking.
 - **Vollbild:** Mit Pfeiltasten oder Wischen blättern. Das Bild ist ins Fenster eingepasst, ein Klick zeigt es in Originalgröße. Videos werden direkt abgespielt.
   - **Diashow:** ▶ oben im Vollbild oder **Ordner … → ▶ Diashow**, auch mit der Leertaste. Der Takt (3, 5, 8 oder 15 Sekunden) lässt sich umschalten. Videos werden übersprungen.
   - **Drehen:** ⟲ und ⟳ in den Bildinfos (Taste „i“) drehen ein JPEG verlustfrei. Bildband ändert nur die Ausrichtungsangabe in den EXIF-Daten, die Bilddaten bleiben unangetastet. Tags und Favoriten bleiben erhalten.
+- **Bild verschieben:** „↦ Verschieben …“ in den Bildinfos (Taste „v“) legt das gerade gezeigte Bild in einen anderen Ordner. Danach zeigt das Vollbild gleich das nächste Bild, so lässt sich ein Ordner Bild für Bild aufräumen.
 - **Herunterladen und Teilen:** Ein einzelnes Bild lädt der Knopf in den Bildinfos im Original herunter. Am Handy teilt er es direkt, z. B. per Messenger. Mehrere ausgewählte Bilder lädt „⬇ Herunterladen“ in der Auswahlleiste als ZIP-Datei.
 - **Video-Vorschau:** Fährst du mit der Maus über ein Video oder hältst es am Handy gedrückt, läuft ein Daumenkino.
 - **Tags und Favoriten:**
