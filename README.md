@@ -22,6 +22,7 @@ keine Cloud, keine Werbung und kein Tracking.
   - Das ♥ markiert Favoriten.
 - **Dubletten:** Gleiche Bilder erkennt Bildband am Inhalt (SHA-256), auch wenn sie anders heißen. Die Ansicht zeigt alle Speicherorte und räumt auf Wunsch auf.
 - **Umzugsfest:** Tags und Favoriten hängen am Inhalt der Datei, nicht am Pfad. Verschiebst oder benennst du eine Datei im Explorer um, bleibt alles erhalten.
+- **Änderungen im Explorer:** Bildband liest das Album bei jedem Start neu ein. Hast du bei laufendem Bildband Dateien hineinkopiert, verschoben oder gelöscht, holt **Ordner … → ⟳ Neu einlesen** sie sofort nach. Unveränderte Dateien werden dabei übersprungen.
 - **Papierkorb:** Löschen verschiebt nur in `_Archiv\Papierkorb` im Album-Ordner. Alles lässt sich wiederherstellen, und Bildband löscht nie endgültig.
 - **Ordner verwalten:** Ordner lassen sich anlegen, umbenennen, verschieben und in den Papierkorb legen. Auch der Album-Ordner selbst lässt sich umstellen, z. B. nach dem Umzug auf eine neue Platte.
 - **Import:**
