@@ -96,6 +96,8 @@ kern/                    Server (Python, nur Standardbibliothek + OpenCV/NumPy)
   web.py                 HTTP-Server und JSON-API
   vorschau.py            Vorschaubilder und Video-Daumenkino
   tags.py                Tags und Favoriten
+  sicherung.py           Sicherung auf eine andere Platte und Zurückspielen
+  umwandeln.py           alte Videoformate mit ffmpeg fürs Abspielen umwandeln
   papierkorb.py, ordner.py, eingang.py, iphone*.ps1
 web/                     Oberfläche: HTML, CSS, JavaScript (ES-Module, ohne Framework und ohne Build)
 docs/                    Projektseite (GitHub Pages)

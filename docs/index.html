@@ -104,6 +104,7 @@
       <nav aria-label="Seite">
         <a class="weg" href="#funktionen">Funktionen</a>
         <a class="weg" href="#einblicke">Einblicke</a>
+        <a class="weg" href="#sicherung">Sicherung</a>
         <a href="#start">Installation</a>
         <a href="https://github.com/USgames/Bildband">GitHub</a>
       </nav>
@@ -135,7 +136,10 @@
           <div class="karte"><div class="sym">🔁</div><h3>Umzugsfest</h3><p>Tags und Favoriten hängen am Inhalt der Datei, nicht am Pfad. Verschieben oder umbenennen im Explorer schadet nicht.</p></div>
           <div class="karte"><div class="sym">🗑</div><h3>Papierkorb mit Rückweg</h3><p>Löschen heißt nur verschieben in einen Papierkorb-Ordner im Album. Alles lässt sich wiederherstellen.</p></div>
           <div class="karte"><div class="sym">⤓</div><h3>Import vom Handy</h3><p>Bilder hochladen, ablegen oder per USB vom iPhone holen. Erst ansehen und taggen, dann ins Album – nichts doppelt.</p></div>
-          <div class="karte"><div class="sym">▶</div><h3>Videos</h3><p>Videos laufen direkt im Browser. Beim Darüberfahren zeigt ein kleines Daumenkino, was drin ist.</p></div>
+          <div class="karte"><div class="sym">▶</div><h3>Videos, auch alte</h3><p>Videos laufen direkt im Browser. Alte Formate wie AVI, MPG oder WMV wandelt Bildband mit ffmpeg beim ersten Abspielen um, und das Video startet trotzdem sofort. Beim Darüberfahren zeigt ein Daumenkino, was drin ist.</p></div>
+          <div class="karte"><div class="sym">💾</div><h3>Sicherung auf USB-Platte</h3><p>Ein Knopf sichert alle Bilder, Videos, Tags und Favoriten auf eine andere Platte. Spätere Sicherungen kopieren nur Neues. Im Schadensfall spielt Bildband alles zurück.</p></div>
+          <div class="karte"><div class="sym">⟳</div><h3>Neu einlesen</h3><p>Bildband liest das Album bei jedem Start neu ein. Hast du im Explorer Dateien hineinkopiert, holt „Neu einlesen“ sie sofort nach und meldet, was neu ist.</p></div>
+          <div class="karte"><div class="sym">📂</div><h3>Ordner verwalten</h3><p>Ordner anlegen, umbenennen, verschieben und löschen. Auch der Album-Ordner selbst lässt sich umstellen, z. B. nach dem Umzug auf eine neue Platte.</p></div>
           <div class="karte"><div class="sym">📱</div><h3>Fürs Handy gemacht</h3><p>Dunkles Design, große Tippflächen, Wischen zum Blättern. Am Handy einfach die Adresse aus dem WLAN aufrufen.</p></div>
         </div>
       </div>
@@ -173,6 +177,19 @@
       </div>
     </section>
 
+    <section id="sicherung">
+      <div class="huelle">
+        <h2>Sicher aufgehoben</h2>
+        <p class="einleitung">Festplatten gehen irgendwann kaputt. Mit „💾 Sicherung“ auf der Startseite liegt dein Album zusätzlich auf einer zweiten Platte, samt Tags und Favoriten. Wenn etwas passiert, holt Bildband alles von dort zurück.</p>
+        <div class="raster">
+          <div class="karte"><div class="sym">🔌</div><h3>Platte anstecken</h3><p>Jede andere Platte geht, USB-Platten sind markiert. Sie muss nicht leer sein: Bildband schreibt nur in den Ordner <code>Bildband-Sicherung</code> und prüft vorher, ob der Platz reicht.</p></div>
+          <div class="karte"><div class="sym">⚡</div><h3>Schnell und platzsparend</h3><p>Die erste Sicherung kopiert alles. Danach kommen nur neue und geänderte Dateien dazu, und Verschobenes wird auf der Sicherung nur umbenannt. Jede Kopie prüft Bildband über ihre Prüfsumme.</p></div>
+          <div class="karte"><div class="sym">⚖</div><h3>Drei Arten</h3><p>„Aktualisieren“ legt Gelöschtes beiseite, statt es zu löschen. „Genau abgleichen“ macht die Sicherung zum exakten Abbild. „Komplett neu“ fängt von vorn an.</p></div>
+          <div class="karte"><div class="sym">🛟</div><h3>Im Schadensfall</h3><p>„Sicherung zurückspielen“ kopiert fehlende Dateien, Tags und Favoriten zurück, auch auf eine neue Platte oder einen neuen PC. Bildband überschreibt dabei nichts und startet auch, wenn das Album fehlt.</p></div>
+        </div>
+      </div>
+    </section>
+
     <section id="start">
       <div class="huelle">
         <h2>In fünf Minuten startklar</h2>
@@ -181,8 +198,8 @@
           <li><strong>Python installieren</strong><p>Von <a href="https://www.python.org/downloads/">python.org</a>. Bei der Installation „Add python.exe to PATH“ anhaken.</p></li>
           <li><strong>Bildband herunterladen</strong><p><a href="https://github.com/USgames/Bildband/archive/refs/heads/main.zip">ZIP herunterladen</a> und entpacken.</p></li>
           <li><strong>Pakete installieren</strong><p>Im entpackten Ordner eine Eingabeaufforderung öffnen:</p><pre><code>pip install -r requirements.txt</code></pre></li>
-          <li><strong>Album-Ordner angeben und starten</strong><p>Beim ersten Mal den Ordner mit deinen Bildern angeben – Bildband merkt ihn sich:</p><pre><code>python bildband.py --album "D:\Meine Bilder" --browser</code></pre><p>Danach genügt ein Doppelklick auf <code>Bildband starten.bat</code>.</p></li>
-          <li><strong>Optional: ExifTool</strong><p>Für das genaue Aufnahmedatum <a href="https://exiftool.org/">ExifTool</a> installieren. Ohne ExifTool kommt das Datum aus Dateiname oder Ordner.</p></li>
+          <li><strong>Album-Ordner angeben und starten</strong><p>Beim ersten Mal den Ordner mit deinen Bildern angeben – Bildband merkt ihn sich:</p><pre><code>python bildband.py --album "D:\Meine Bilder" --browser</code></pre><p>Danach genügt ein Doppelklick auf <code>Bildband starten.bat</code>. Den Album-Ordner kannst du später auch in Bildband ändern: <em>Ordner … → Album-Ordner ändern …</em></p></li>
+          <li><strong>Empfohlen: ExifTool und ffmpeg</strong><p>Für das genaue Aufnahmedatum <a href="https://exiftool.org/">ExifTool</a> installieren. Ohne ExifTool kommt das Datum aus Dateiname oder Ordner. Für alte Videoformate (AVI, MPG, WMV …) <a href="https://ffmpeg.org/">ffmpeg</a> installieren, z. B. so:</p><pre><code>winget install Gyan.FFmpeg</code></pre></li>
         </ol>
       </div>
     </section>
@@ -193,7 +210,8 @@
         <ul class="liste-haken">
           <li><strong>Keine Cloud, kein Konto.</strong> Bildband läuft vollständig auf deinem PC.</li>
           <li><strong>Kein Tracking, keine Cookies, keine externen Dienste.</strong> Auch die Oberfläche lädt nichts aus dem Internet.</li>
-          <li><strong>Nur lesen als Grundsatz.</strong> Eigene Daten liegen im Unterordner <code>daten\</code>. Im Album ändert sich nur etwas auf deinen ausdrücklichen Klick.</li>
+          <li><strong>Nur lesen als Grundsatz.</strong> Eigene Daten liegen im Unterordner <code>daten\</code>. Im Album ändert sich nur etwas auf deinen ausdrücklichen Klick: Ordner verwalten, Papierkorb, Import, Sicherung zurückspielen.</li>
+          <li><strong>Sicherung ohne Cloud.</strong> Gesichert wird nur auf deine eigene Platte, und nur am PC selbst, nicht übers WLAN.</li>
           <li><strong>Nie endgültig löschen.</strong> Gelöschtes landet in einem Papierkorb-Ordner und lässt sich wiederherstellen.</li>
         </ul>
         <p class="hinweis">Hinweis: Im WLAN-Modus ist Bildband für alle Geräte im selben Netz ohne Passwort erreichbar – nutze ihn nur im vertrauenswürdigen Heimnetz, oder starte mit <code>--nur-pc</code>.</p>
