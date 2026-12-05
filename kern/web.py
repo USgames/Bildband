@@ -1,7 +1,8 @@
 """HTTP-Server: liefert Oberfläche, JSON-API, Vorschaubilder und Originale (nur per Datei-ID)."""
 import os, json, re, time, mimetypes, threading, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from . import db, index, vorschau, papierkorb, ordner, tags, eingang, umwandeln, sicherung, serien
+import zipfile
+from . import db, index, vorschau, papierkorb, ordner, tags, eingang, umwandeln, sicherung, serien, suche, karte, bearbeiten
 
 WEB = os.path.join(db.PROJEKT, 'web')
 STATISCH = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -79,6 +80,11 @@ def _album_pruefen(con, pfad):
 
 _schreib_sperre = threading.Lock()   # Löschen/Wiederherstellen nacheinander, nie gleichzeitig
 
+def _anhang(name):
+    """Content-Disposition für einen Download, auch mit Umlauten im Namen."""
+    einfach = re.sub(r'[^\x20-\x7e]|["\\]', '_', name)
+    return f'attachment; filename="{einfach}"; filename*=UTF-8\'\'{urllib.parse.quote(name)}'
+
 # Ordner/Namen, die eher nicht der richtige Platz für ein Bild sind (beim Dubletten-Aufräumen weichen diese Kopien)
 SCHWACH = re.compile(r'(?i)sonstig|unsicher|ohne|allgemein|import|duplikat|kopie|copy|unsortiert|neu\b|temp|download')
 KOPIE = re.compile(r'(?i)(\(\d+\)|[_ -]0?\d$|kopie|copy)')
@@ -125,8 +131,9 @@ class Handler(BaseHTTPRequestHandler):
     def _fehler(self, code, text):
         self._json({'fehler': text}, code)
 
-    def _datei(self, pfad, mime, cache=True):
-        """Liefert eine Datei aus, mit Range-Unterstützung (wichtig für Videos am Handy)."""
+    def _datei(self, pfad, mime, cache=True, herunterladen=None):
+        """Liefert eine Datei aus, mit Range-Unterstützung (wichtig für Videos am Handy).
+        herunterladen: Dateiname, unter dem der Browser die Datei speichern soll (statt sie anzuzeigen)."""
         groesse = os.path.getsize(pfad); start, ende = 0, groesse - 1
         rng = self.headers.get('Range'); teil = False
         if rng:
@@ -141,6 +148,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', mime); self.send_header('Accept-Ranges', 'bytes')
         self.send_header('Content-Length', str(ende - start + 1))
         if teil: self.send_header('Content-Range', f'bytes {start}-{ende}/{groesse}')
+        if herunterladen: self.send_header('Content-Disposition', _anhang(herunterladen))
         self.send_header('Cache-Control', 'private, max-age=86400' if cache else 'no-store'); self.end_headers()
         with open(pfad, 'rb') as f:
             f.seek(start); rest = ende - start + 1
@@ -171,7 +179,7 @@ class Handler(BaseHTTPRequestHandler):
                 if os.path.isfile(p): return self._datei(p, STATISCH[os.path.splitext(p)[1]], cache=False)
                 return self._fehler(404, 'nicht gefunden')
             m = re.fullmatch(r'/(vorschau|anzeige|original|daumenkino)/(\d+)', weg)
-            if m: return self._medien(m[1], int(m[2]))
+            if m: return self._medien(m[1], int(m[2]), q.get('laden') == '1')
             m = re.fullmatch(r'/abspielbar/(\d+)', weg)
             if m: return self._abspielbar(int(m[1]))
             m = re.fullmatch(r'/papierkorb/(vorschau|original)/(\d+)', weg)
@@ -190,7 +198,8 @@ class Handler(BaseHTTPRequestHandler):
         global letzte_nutzung
         letzte_nutzung = time.time()
         url = urllib.parse.urlsplit(self.path); weg = url.path
-        self._ordner_tags_danach = weg.startswith(('/api/ordner/', '/api/eingang/importieren', '/api/dateien/verschieben', '/api/dateien/kopieren')) \
+        self._ordner_tags_danach = weg.startswith(('/api/ordner/', '/api/eingang/importieren', '/api/dateien/verschieben', '/api/dateien/kopieren',
+                                                   '/api/dateien/archivieren')) \
             or weg in ('/api/loeschen', '/api/wiederherstellen')
         if weg == '/api/eingang/hochladen':   # Rohdaten einer Datei (nur nach daten\eingang, nicht ins Album)
             q = dict(urllib.parse.parse_qsl(url.query))
@@ -203,6 +212,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._fehler(400, str(e))
             finally: con.close()
             return self._json({'stand': stand, 'id': eid})
+        if weg == '/api/zip':   # mehrere Dateien als ZIP herunterladen (Formular, damit der Browser direkt speichert)
+            laenge = int(self.headers.get('Content-Length') or 0)
+            form = dict(urllib.parse.parse_qsl(self.rfile.read(laenge).decode('utf-8', 'replace'))) if laenge else {}
+            ids = [int(i) for i in form.get('ids', '').split(',') if i.strip().isdigit()][:5000]
+            return self._zip(ids)
         try:
             laenge = int(self.headers.get('Content-Length') or 0)
             daten = json.loads(self.rfile.read(laenge) or b'{}') if laenge else {}
@@ -210,6 +224,37 @@ class Handler(BaseHTTPRequestHandler):
             return self._fehler(400, 'ungültige Anfrage')
         if weg.startswith('/api/eingang/') or weg in ('/api/dateien/verschieben', '/api/dateien/kopieren'):
             return self._eingang_post(weg, daten)
+        if weg == '/api/dateien/liste':   # nur lesen: Angaben zu bestimmten Dateien (z. B. für die Karte)
+            ids = [i for i in daten.get('ids', []) if isinstance(i, int)][:5000]
+            con = db.verbinden()
+            try:
+                dup = _dubletten_hashes(con); fav = tags.favoriten_hashes(con); zeilen = []
+                for i in range(0, len(ids), 900):
+                    teil = ids[i:i + 900]
+                    zeilen += con.execute(f"SELECT id, name, typ, datum, ordner, hash, dauer FROM dateien WHERE id IN ({','.join('?' * len(teil))})", teil).fetchall()
+            finally: con.close()
+            zeilen.sort(key=lambda r: (r['datum'] is None, r['datum'] or ''), reverse=False)
+            return self._json([_datei_json(r, dup, fav) for r in zeilen])
+        # Bild drehen (nur EXIF-Ausrichtung eines JPEG) und Album-Dateien ins Archiv legen: ändern das Album, nur auf Klick
+        if weg in ('/api/drehen', '/api/dateien/archivieren'):
+            if not self.loeschen_erlaubt: return self._fehler(403, 'Änderungen am Album sind abgeschaltet (Bildband wurde mit --ohne-loeschen gestartet).')
+            if not (self.headers.get('Content-Type') or '').startswith('application/json'): return self._fehler(400, 'ungültige Anfrage')
+            with _schreib_sperre:
+                con = db.verbinden()
+                try:
+                    if weg == '/api/drehen':
+                        erg = {'ausrichtung': bearbeiten.drehen(con, self.album, int(daten.get('id', 0)), 'links' if daten.get('richtung') == 'links' else 'rechts')}
+                    else:
+                        ids = [i for i in daten.get('ids', []) if isinstance(i, int)]
+                        if not ids: return self._fehler(400, 'keine Dateien angegeben')
+                        erg = bearbeiten.ins_archiv(con, self.album, ids)
+                        print(f"ins Archiv: {erg['ok']} Datei(en)" + (f", {len(erg['fehler'])} Fehler" if erg['fehler'] else ''), flush=True)
+                except bearbeiten.BearbeitenFehler as e:
+                    return self._fehler(400, str(e))
+                except (OSError, ValueError) as e:
+                    return self._fehler(400, f'Das hat nicht geklappt: {e}')
+                finally: con.close()
+            return self._json(erg)
         # Beenden nur vom PC selbst aus, nicht übers WLAN
         if weg == '/api/beenden':
             if not self._lokal(): return self._fehler(403, 'Beenden geht nur am PC.')
@@ -381,6 +426,34 @@ class Handler(BaseHTTPRequestHandler):
             print(f"{was}: {erg['ok']} Datei(en)" + (f", {len(erg['fehler'])} Fehler" if erg['fehler'] else ''), flush=True)
         return self._json(erg)
 
+    def _zip(self, ids):
+        """ZIP ohne Kompression (Fotos sind schon komprimiert), wird beim Schreiben gestreamt – auch sehr große Auswahl."""
+        con = db.verbinden()
+        try:
+            zeilen = []
+            for i in range(0, len(ids), 900):
+                teil = ids[i:i + 900]
+                zeilen += con.execute(f"SELECT id, rel, name FROM dateien WHERE id IN ({','.join('?' * len(teil))})", teil).fetchall()
+        finally: con.close()
+        if not zeilen: return self._fehler(404, 'keine Dateien gefunden')
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/zip')
+        self.send_header('Content-Disposition', _anhang(f'Bildband-{time.strftime("%Y-%m-%d_%H-%M")}.zip'))
+        self.send_header('Cache-Control', 'no-store'); self.send_header('Connection', 'close'); self.end_headers()
+        self.close_connection = True
+        namen = set()
+        try:
+            with zipfile.ZipFile(self.wfile, 'w', zipfile.ZIP_STORED, allowZip64=True, strict_timestamps=False) as z:
+                for r in zeilen:
+                    pfad = os.path.normpath(os.path.join(self.album, r['rel']))
+                    if not pfad.startswith(os.path.normpath(self.album) + os.sep) or not os.path.isfile(pfad): continue
+                    name = r['name']; stamm, ext = os.path.splitext(name); i = 2
+                    while name.lower() in namen: name = f'{stamm} ({i}){ext}'; i += 1
+                    namen.add(name.lower())
+                    z.write(pfad, name)
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, OSError):
+            pass
+
     def _eingang_medien(self, art, eid):
         con = db.verbinden()
         try: pfad, r = eingang.pfad(con, eid)
@@ -426,7 +499,7 @@ class Handler(BaseHTTPRequestHandler):
         try: umwandeln.mitlesen(did, self.wfile.write, aktiv)
         except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, OSError): pass
 
-    def _medien(self, art, did):
+    def _medien(self, art, did, laden=False):
         con = db.verbinden()
         try:
             r, pfad = self._hole(con, did)
@@ -443,7 +516,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._datei(c, 'image/jpeg')
         if art == 'original':
             mime = VIDEO_MIME.get(ext) or mimetypes.guess_type(r['name'])[0] or 'application/octet-stream'
-            return self._datei(pfad, mime)
+            return self._datei(pfad, mime, herunterladen=r['name'] if laden else None)
         if art == 'anzeige' and (r['typ'] == 'video' or not vorschau.braucht_anzeige(r['name'], r['groesse'])):
             return self._datei(pfad, mimetypes.guess_type(r['name'])[0] or 'image/jpeg')
         c = vorschau.erzeugen(art, did, pfad, r['typ'])
@@ -476,6 +549,26 @@ class Handler(BaseHTTPRequestHandler):
                     return self._fehler(409, str(e))
             if was == 'eingang/serien':   # optisch ähnliche Aufnahmen im Eingang (nur Vorschlag)
                 return self._json({'serien': serien.finden(con, eingang.pfad)})
+            if was == 'ordner/serien':    # dasselbe für die Bilder direkt in einem Album-Ordner (läuft im Hintergrund)
+                pfad = q.get('pfad', '').strip('\\'); z = serien.album_zustand
+                if q.get('start') == '1' and not (z['laeuft'] and z['pfad'] == pfad):
+                    if not serien.album_starten(self.album, pfad): return self._fehler(409, 'Gerade wird ein anderer Ordner durchsucht. Bitte kurz warten.')
+                return self._json(z if z['pfad'] == pfad else {'laeuft': False, 'pfad': pfad, 'ergebnis': None})
+            if was == 'suche':
+                s = suche.suchen(con, q.get('q', ''))
+                dup = _dubletten_hashes(con); fav = tags.favoriten_hashes(con)
+                return self._json({'ordner': s['ordner'], 'dateien': [_datei_json(r, dup, fav) for r in s['dateien']], 'mehr': s['mehr']})
+            if was == 'andiesemtag':
+                dup = _dubletten_hashes(con); fav = tags.favoriten_hashes(con)
+                return self._json([_datei_json(r, dup, fav) for r in suche.an_diesem_tag(con)])
+            if was == 'sortierhilfe':
+                dup = _dubletten_hashes(con); fav = tags.favoriten_hashes(con)
+                gr = suche.sortierhilfe(con, q.get('pfad', eingang.IMPORT_ORDNER).strip('\\'))
+                return self._json([{'von': g['von'], 'bis': g['bis'], 'vorschlaege': g['vorschlaege'],
+                                    'dateien': [_datei_json(r, dup, fav) for r in g['dateien']]} for g in gr])
+            if was == 'karte':            # Positionen für die Karte; fehlende werden im Hintergrund nachgelesen
+                if karte.offen(con) and not karte.zustand['laeuft'] and os.path.isdir(self.album): karte.einlesen(self.album)
+                return self._json({'punkte': karte.punkte(con), 'zustand': karte.zustand})
             if was == 'album/pruefen':   # neuen Album-Ordner vorab ansehen (nur lesen)
                 if not self._lokal(): return self._fehler(403, 'Den Album-Ordner kann man nur am PC ändern, auf dem Bildband läuft.')
                 return self._json(_album_pruefen(con, q.get('pfad', '')))

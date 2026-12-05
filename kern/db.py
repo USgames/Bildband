@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS eingang (
     quelle TEXT,                       -- 'hochgeladen' oder 'iPhone'
     hinzugefuegt TEXT
 );
+-- GPS-Position je Datei für die Karte (lat/lon NULL = Datei hat keine Position; gelesen wird jede Datei nur einmal)
+CREATE TABLE IF NOT EXISTS orte (id INTEGER PRIMARY KEY, lat REAL, lon REAL);
 -- schon einmal vom iPhone geholte Dateien (Name|Größe), damit sie nicht erneut geholt werden
 CREATE TABLE IF NOT EXISTS iphone_bekannt (schluessel TEXT PRIMARY KEY, am TEXT);
 """

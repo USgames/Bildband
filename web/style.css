@@ -280,6 +280,13 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .vb-favorit { top: max(10px, env(safe-area-inset-top)); right: 178px; font-size: 1.35rem; color: #fff; }
 .vb-favorit.an { color: #ff6b6b; }
 .vb-tags { top: max(10px, env(safe-area-inset-top)); right: 234px; font-size: 1.1rem; }
+.vb-diashow { top: max(10px, env(safe-area-inset-top)); right: 290px; font-size: 1.05rem; }
+.vb-diashow[aria-pressed="true"] { background: var(--akzent); color: #1a1a1a; }
+.vb-takt { top: max(10px, env(safe-area-inset-top)); left: 10px; width: auto; min-width: 48px; padding: 0 12px; font-size: .9rem; }
+.vb-takt[hidden] { display: none; }
+@media (max-width: 360px) { .vb-diashow { right: auto; left: 10px; } .vb-takt { top: 66px; } }
+.vb-aktionen { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 10px; }
+.vb-aktionen .knopf { min-width: 44px; }
 .unsichtbar { position: fixed; left: -9999px; width: 1px; height: 1px; opacity: 0; }
 .auswahl-leiste { flex-wrap: wrap; }
 @media (max-width: 480px) { .reiter { overflow-x: auto; scrollbar-width: none; } }
@@ -300,6 +307,58 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .iphone-balken::-webkit-progress-bar { background: var(--linie); border-radius: 7px; }
 .iphone-balken::-webkit-progress-value { background: var(--akzent, #e8a84a); border-radius: 7px; transition: width .4s; }
 .iphone-balken::-moz-progress-bar { background: var(--akzent, #e8a84a); border-radius: 7px; }
+.import-balken { flex: 0 1 220px; min-width: 120px; }
+
+/* Suche (Kopfzeile und Ansicht) */
+.such-knopf { margin-left: 4px; text-decoration: none; font-size: 1.05rem; }
+.suche-feld { width: 100%; max-width: 640px; min-height: 48px; padding: 0 14px; margin: 0 0 14px; border-radius: 999px;
+  border: 1px solid var(--linie); background: var(--flaeche); color: var(--text); font: inherit; font-size: 1.05rem; }
+.such-ordner { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.such-ordner .knopf { text-decoration: none; color: var(--text); display: inline-flex; align-items: center; }
+
+/* An diesem Tag */
+.heute { margin: 0 0 18px; }
+.heute-kopf { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.heute-kopf .abschnitt { margin: 0; }
+.heute-kopf .knopf { margin-left: auto; text-decoration: none; color: var(--text); display: inline-flex; align-items: center; }
+.heute-reihe { display: grid; grid-auto-flow: column; grid-auto-columns: 132px; gap: 6px; overflow-x: auto; padding: 8px 0 4px;
+  scrollbar-width: thin; scroll-snap-type: x proximity; }
+.heute-reihe .kachel { scroll-snap-align: start; }
+.kachel .heute-jahr { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 6px 4px; font-size: .74rem; text-align: left;
+  background: linear-gradient(transparent, rgba(0,0,0,.75)); color: #fff; pointer-events: none; }
+
+/* Sortierhilfe im Import-Ordner */
+.sortierhilfe { margin: 0 0 14px; }
+.sortierhilfe > summary { list-style: none; display: inline-flex; align-items: center; cursor: pointer; }
+.sortierhilfe > summary::-webkit-details-marker { display: none; }
+.sortierhilfe[open] > summary { background: var(--flaeche2); }
+.sortier-liste { margin-top: 10px; }
+.sortier-gruppe { background: var(--flaeche); border-radius: var(--radius); padding: 10px 12px; margin: 0 0 10px; }
+.sortier-kopf { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 8px; }
+.sortier-kopf .zahl { color: var(--text2); font-size: .9rem; }
+.sortier-bilder { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 4px; margin-bottom: 8px; max-width: 760px; }
+.titel-knoepfe.links { margin-left: 0; }
+.vorschlag-knopf { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Karte */
+.karte { position: relative; height: min(62vh, 620px); min-height: 320px; overflow: hidden; border-radius: var(--radius);
+  background: #2a2f37; touch-action: none; user-select: none; cursor: grab; outline: none; }
+.karte:active { cursor: grabbing; }
+.karte-kacheln, .karte-marken { position: absolute; inset: 0; }
+.karte-kachel { position: absolute; left: 0; top: 0; width: 256px; height: 256px; filter: brightness(.82) saturate(.85); }
+.karte-kachel.fehlt { visibility: hidden; }
+.karte-marke { position: absolute; left: 0; top: 0; width: 44px; height: 44px; padding: 0; border-radius: 999px; overflow: visible; cursor: pointer;
+  border: 3px solid #fff; background: var(--flaeche2); box-shadow: 0 2px 8px rgba(0,0,0,.6); }
+.karte-marke img { width: 100%; height: 100%; object-fit: cover; border-radius: 999px; display: block; }
+.karte-marke:hover, .karte-marke:focus-visible { border-color: var(--akzent); z-index: 2; }
+.karte-zahl { position: absolute; right: -10px; top: -8px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px;
+  background: var(--akzent); color: #1a1a1a; font-size: .75rem; font-weight: 700; display: grid; place-items: center; }
+.karte-zoomknoepfe { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+.karte-zoom { width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--linie); background: rgba(27,30,36,.92); color: var(--text);
+  font-size: 1.4rem; cursor: pointer; }
+.karte-quelle { position: absolute; right: 0; bottom: 0; z-index: 3; padding: 2px 8px; font-size: .72rem; background: rgba(18,20,24,.8); color: var(--text2); border-top-left-radius: 8px; }
+.karte-quelle a { color: var(--text2); }
+.karte-auswahl { margin-top: 16px; scroll-margin-top: 70px; }
 .iphone-prozent { font-variant-numeric: tabular-nums; min-width: 9em; }
 .import-iphone input[type=date] {min-height: 44px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--linie); background: var(--grund); color: var(--text); font: inherit; }
 .hinweis.fehler { color: #ffb4ab; }

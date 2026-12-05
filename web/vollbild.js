@@ -1,5 +1,5 @@
 // Vollbild: Blättern per Pfeiltasten, Knöpfen oder Wischen; Videos mit Steuerung; Infobereich; Löschen.
-import { zustand, loeschen } from './aktionen.js';
+import { zustand, loeschen, postJson, meldung, medienUrl, medienGeaendert, herunterladen, teilen, teilenMoeglich } from './aktionen.js';
 import { dublettenVergleich } from './dubletten.js';
 import { tagDialog, tagChip, favoritSetzen } from './tags.js';
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
@@ -18,7 +18,7 @@ function datumText(d) {
 
 function vorladen(i) {
   const d = liste[i];
-  if (d && d.t === 'bild') { const im = new Image(); im.src = `/anzeige/${d.id}`; }
+  if (d && d.t === 'bild') { const im = new Image(); im.src = medienUrl('anzeige', d.id); }
 }
 
 const ordnerHref = (o) => '#/ordner/' + (o || '').split('\\').map(encodeURIComponent).join('/');
@@ -86,10 +86,21 @@ async function zeigeInfo() {
     tagBox.append(chips, tagKnopf);
     if ((d.f === 1) !== !!r.favorit) { d.f = r.favorit ? 1 : 0; herzZeigen(); }
     info.replaceChildren(dl, tagBox, ordnerLink, document.createElement('br'), orig);
+    // Weitere Aktionen: drehen (nur JPEG, ändert nur die gespeicherte Ausrichtung), herunterladen, teilen
+    const aktionen = document.createElement('div'); aktionen.className = 'vb-aktionen';
+    const knopf = (text, titel, aktion) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'knopf klein';
+      b.textContent = text; b.title = titel; b.addEventListener('click', aktion); aktionen.append(b); return b; };
+    if (zustand.loeschenErlaubt && d.t === 'bild' && /\.jpe?g$/i.test(d.n)) {
+      knopf('⟲', 'Nach links drehen', () => drehen('links')).setAttribute('aria-label', 'Nach links drehen');
+      knopf('⟳', 'Nach rechts drehen (R)', () => drehen('rechts')).setAttribute('aria-label', 'Nach rechts drehen');
+    }
+    knopf(teilenMoeglich() ? '⇪ Teilen' : '⬇ Herunterladen', teilenMoeglich() ? 'Über das Teilen-Menü weitergeben' : 'Original herunterladen',
+      () => (teilenMoeglich() ? teilen : herunterladen)([d]));
+    info.append(aktionen);
     if (zustand.loeschenErlaubt) {
       const weg = document.createElement('button'); weg.type = 'button'; weg.className = 'link-knopf gefahr';
       weg.textContent = '🗑 In den Papierkorb'; weg.addEventListener('click', loeschAktuelles);
-      info.append(document.createElement('br'), weg);
+      info.append(weg);
     }
     if (r.dubletten && r.dubletten.length) info.append(dublettenListe(r.dubletten));
   } catch { info.textContent = 'Infos nicht verfügbar.'; }
@@ -114,9 +125,9 @@ function originalUmschalten(e) {
   const mitte = () => {
     buehne.scrollTo(fx * img.offsetWidth - buehne.clientWidth / 2, fy * img.offsetHeight - buehne.clientHeight / 2);
   };
-  if (BROWSER_BILD.test(d.n) && !img.src.endsWith(`/original/${d.id}`)) {
+  if (BROWSER_BILD.test(d.n) && !img.src.includes(`/original/${d.id}`)) {
     img.addEventListener('load', mitte, { once: true });
-    img.src = `/original/${d.id}`;           // volle Auflösung
+    img.src = medienUrl('original', d.id);   // volle Auflösung
   }
   mitte();
 }
@@ -219,13 +230,14 @@ function zeige() {
     else videoHinweis(d, 'format');
   } else {
     const img = document.createElement('img');
-    img.alt = d.n; img.src = `/anzeige/${d.id}`; img.draggable = false;
+    img.alt = d.n; img.src = medienUrl('anzeige', d.id); img.draggable = false;
     buehne.append(img);
   }
-  leiste.textContent = `${pos + 1} / ${liste.length} · ${datumText(d.d)} · ${d.n}`;
+  leiste.textContent = `${pos + 1} / ${liste.length} · ${datumText(d.d)} · ${d.n}` + (schau ? ` · Diashow ${takt} s` : '');
   herzZeigen();
   vorladen(pos + 1); vorladen(pos - 1);
   zeigeInfo();
+  if (schau) schauPlanen();
 }
 
 function blaettern(schritt) {
@@ -234,7 +246,61 @@ function blaettern(schritt) {
   pos = neu; zeige();
 }
 
+// ---------- Diashow: Bilder wechseln von selbst (Videos werden übersprungen), am Ende geht es von vorn los ----------
+const TAKTE = [3, 5, 8, 15];
+let schau = null;
+let takt = (() => { try { return +localStorage.getItem('bildband.takt') || 5; } catch { return 5; } })();
+const schauKnopf = document.getElementById('vb-diashow');
+const taktKnopf = document.getElementById('vb-takt');
+function naechstesBild() {
+  for (let i = 1; i <= liste.length; i++) { const j = (pos + i) % liste.length; if (liste[j].t === 'bild') return j; }
+  return -1;
+}
+function schauPlanen() {
+  clearTimeout(schau);
+  schau = setTimeout(() => {
+    if (vb.hidden) return schauStopp();
+    const j = naechstesBild();
+    if (j < 0 || j === pos) return schauStopp();
+    pos = j; zeige();
+  }, takt * 1000);
+}
+function schauStart() {
+  if (!liste.some((d) => d.t === 'bild')) return;
+  if (liste[pos].t !== 'bild') { const j = naechstesBild(); if (j >= 0) pos = j; }
+  schau = -1; zeige();   // zeige() plant den nächsten Wechsel
+  schauKnopf.textContent = '⏸'; schauKnopf.setAttribute('aria-pressed', 'true'); schauKnopf.title = 'Diashow anhalten (Leertaste)';
+  taktKnopf.hidden = false; taktKnopf.textContent = `${takt} s`;
+  document.documentElement.requestFullscreen?.().catch(() => {});
+}
+function schauStopp() {
+  clearTimeout(schau); schau = null;
+  schauKnopf.textContent = '▶'; schauKnopf.setAttribute('aria-pressed', 'false'); schauKnopf.title = 'Diashow (Leertaste)';
+  taktKnopf.hidden = true;
+  if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  if (!vb.hidden && liste[pos]) leiste.textContent = leiste.textContent.replace(/ · Diashow \d+ s$/, '');
+}
+schauKnopf.addEventListener('click', () => (schau ? schauStopp() : schauStart()));
+taktKnopf.addEventListener('click', () => {
+  takt = TAKTE[(TAKTE.indexOf(takt) + 1) % TAKTE.length] || 5;
+  try { localStorage.setItem('bildband.takt', String(takt)); } catch { /* privat */ }
+  taktKnopf.textContent = `${takt} s`; leiste.textContent = leiste.textContent.replace(/Diashow \d+ s$/, `Diashow ${takt} s`);
+  schauPlanen();
+});
+
+// ---------- Drehen (nur JPEG: es ändert sich nur die gespeicherte Ausrichtung, die Bilddaten bleiben unverändert) ----------
+async function drehen(richtung) {
+  const d = liste[pos];
+  if (!d || !zustand.loeschenErlaubt || d.t !== 'bild') return;
+  if (!/\.jpe?g$/i.test(d.n)) { meldung('Drehen geht nur bei JPEG-Bildern.'); return; }
+  try { await postJson('/api/drehen', { id: d.id, richtung }); }
+  catch (e) { alert(e.message); return; }
+  medienGeaendert(d.id); geaendert = true;
+  if (liste[pos] === d) { const img = buehne.querySelector('img'); if (img) img.src = medienUrl('anzeige', d.id); }
+}
+
 function schliessen() {
+  if (schau) schauStopp();
   buehne.replaceChildren();          // Video stoppen
   vb.hidden = true;
   document.body.style.overflow = '';
@@ -244,11 +310,11 @@ function schliessen() {
 }
 
 let geaendert = false;
-export function oeffneVollbild(dateien, index) {
+export function oeffneVollbild(dateien, index, { diashow = false } = {}) {
   liste = dateien.slice(); pos = index; zuvorFokus = document.activeElement; geaendert = false;
   vb.hidden = false; document.body.style.overflow = 'hidden';
   loeschKnopf.hidden = !zustand.loeschenErlaubt;
-  zeige();
+  if (diashow) schauStart(); else zeige();
   document.getElementById('vb-zu').focus({ preventScroll: true });
 }
 
@@ -300,6 +366,8 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'ArrowLeft') { e.preventDefault(); blaettern(-1); }
   else if (e.key === 'i') { info.hidden = !info.hidden; zeigeInfo(); }
   else if (e.key === 'Delete') { e.preventDefault(); loeschAktuelles(); }
+  else if (e.key === ' ' && !e.target.closest?.('button, a, input')) { e.preventDefault(); schau ? schauStopp() : schauStart(); }
+  else if (e.key === 'r') drehen('rechts');
 });
 
 // Wischen (Touch und Maus): waagerecht blättern, nach unten schließen

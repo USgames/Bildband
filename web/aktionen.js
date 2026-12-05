@@ -8,6 +8,44 @@ export async function postJson(url, daten) {
   return j;
 }
 
+// Gedrehte Bilder: Vorschau-Adressen bekommen einen Stand angehängt, damit der Browser nicht das alte Bild aus dem Cache zeigt.
+// Gemerkt im Browser (localStorage), weil Vorschaubilder einen Tag lang zwischengespeichert werden.
+const STAENDE = 'bildband.stand';
+const staende = (() => { try { return JSON.parse(localStorage.getItem(STAENDE) || '{}'); } catch { return {}; } })();
+export const medienUrl = (art, id) => `/${art}/${id}` + (staende[id] ? `?s=${staende[id]}` : '');
+export function medienGeaendert(id) {
+  staende[id] = Date.now().toString(36);
+  const ids = Object.keys(staende);   // nicht endlos wachsen lassen: nach einem Tag ist der Browser-Cache ohnehin abgelaufen
+  if (ids.length > 500) for (const k of ids.slice(0, ids.length - 500)) delete staende[k];
+  try { localStorage.setItem(STAENDE, JSON.stringify(staende)); } catch { /* privat */ }
+}
+
+// Datei-Auswahl herunterladen: eine Datei direkt, mehrere als ZIP (der Server packt beim Senden, der Browser speichert)
+export function herunterladen(dateien) {
+  if (dateien.length === 1) {
+    const a = document.createElement('a'); a.href = `/original/${dateien[0].id}?laden=1`; a.download = dateien[0].n || '';
+    document.body.append(a); a.click(); a.remove(); return;
+  }
+  const f = document.createElement('form'); f.method = 'POST'; f.action = '/api/zip'; f.hidden = true;
+  const i = document.createElement('input'); i.name = 'ids'; i.value = dateien.map((d) => d.id).join(',');
+  f.append(i); document.body.append(f); f.submit(); f.remove();
+}
+
+// Teilen über das Handy-Menü (WhatsApp, Mail …), wo der Browser das kann; sonst herunterladen.
+// Hinweis: Browser erlauben Teilen nur auf sicheren Seiten – am PC selbst (localhost) ja, übers WLAN (http://192.168…) meist nicht.
+export const teilenMoeglich = () => !!(navigator.canShare && window.isSecureContext);
+export async function teilen(dateien) {
+  if (!teilenMoeglich() || dateien.length > 20) return herunterladen(dateien);
+  try {
+    const files = await Promise.all(dateien.map(async (d) => {
+      const b = await (await fetch(`/original/${d.id}`)).blob();
+      return new File([b], d.n, { type: b.type || 'application/octet-stream' });
+    }));
+    if (!navigator.canShare({ files })) return herunterladen(dateien);
+    await navigator.share({ files });
+  } catch (e) { if (e.name !== 'AbortError') herunterladen(dateien); }
+}
+
 // Meldung unten am Bildschirm, optional mit Knopf (z. B. „Rückgängig“)
 let meldungZeit = null;
 export function meldung(text, knopf = null) {

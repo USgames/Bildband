@@ -17,10 +17,12 @@
     <nav class="reiter" aria-label="Ansicht">
       <a href="#/ordner/" data-reiter="ordner">Ordner</a>
       <a href="#/zeit" data-reiter="zeit">Zeitleiste</a>
+      <a href="#/karte" data-reiter="karte">Karte</a>
       <a href="#/tags" data-reiter="tags">Tags</a>
       <a href="#/dubletten" data-reiter="dubletten">Dubletten</a>
     </nav>
     <span id="status" class="status" hidden></span>
+    <a id="such-knopf" class="import-knopf such-knopf" href="#/suche" title="Suchen (Ordner, Dateinamen, Tags, Jahr, Monat)" aria-label="Suchen">🔍</a>
     <a id="import-knopf" class="import-knopf" href="#/import" title="Importieren (iPhone, neue Bilder)" aria-label="Importieren">⤓<span id="import-zahl" class="import-zahl" hidden></span></a>
     <button id="beenden" class="beenden" type="button" hidden title="Bildband beenden" aria-label="Bildband beenden">⏻</button>
   </header>
@@ -37,6 +39,8 @@
     <button class="vb-knopf vb-favorit" id="vb-favorit" aria-label="Favorit (F)" title="Favorit (F)" aria-pressed="false">♡</button>
     <button class="vb-knopf vb-tags" id="vb-tags" aria-label="Tags (T)" title="Tags (T)">🏷</button>
     <button class="vb-knopf vb-loeschen" id="vb-loeschen" aria-label="In den Papierkorb (Entf)" title="In den Papierkorb (Entf)" hidden>🗑</button>
+    <button class="vb-knopf vb-diashow" id="vb-diashow" aria-label="Diashow starten (Leertaste)" title="Diashow (Leertaste)" aria-pressed="false">▶</button>
+    <button class="vb-knopf vb-takt" id="vb-takt" title="Bildwechsel: antippen ändert die Zeit" hidden>5 s</button>
     <div class="vb-leiste" id="vb-leiste"></div>
     <aside class="vb-info" id="vb-info" hidden></aside>
   </div>
@@ -48,6 +52,7 @@
     <button type="button" id="auswahl-fav" class="knopf" hidden>♥ Favorit</button>
     <button type="button" id="auswahl-verschieben" class="knopf" hidden>↦ Verschieben …</button>
     <button type="button" id="auswahl-kopieren" class="knopf" hidden>⧉ Kopieren …</button>
+    <button type="button" id="auswahl-laden" class="knopf" hidden>⬇ Herunterladen</button>
     <button type="button" id="auswahl-aktion" class="knopf gefahr">In den Papierkorb</button>
     <button type="button" id="auswahl-ende" class="knopf">Fertig</button>
   </div>

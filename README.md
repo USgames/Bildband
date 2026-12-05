@@ -13,7 +13,13 @@ keine Cloud, keine Werbung und kein Tracking.
 ## Funktionen
 
 - **Ordner und Zeitleiste:** Das Album zeigt deine Ordnerstruktur mit Titelbildern oder alle Aufnahmen nach Jahr und Monat (Datum aus EXIF, Dateiname oder Ordnername).
+- **Suche:** Die Lupe oben sucht frei in Ordnernamen, Dateinamen, Tags, Jahren und Monaten. Mehrere Wörter grenzen ein, z. B. „Bremen 2019“ oder „Urlaub Mai“.
+- **An diesem Tag:** Auf der Startseite zeigt ein Streifen Aufnahmen vom selben Tag aus früheren Jahren („vor 3 Jahren“).
+- **Karte:** Der Reiter „Karte“ zeigt alle Aufnahmen mit GPS-Position auf einer OpenStreetMap-Karte. Nahe beieinander liegende Aufnahmen werden zusammengefasst. Ein Tipp zeigt die Bilder darunter. Die Positionen liest Bildband einmal im Hintergrund aus (mit ExifTool, sonst nur aus JPEGs).
 - **Vollbild:** Mit Pfeiltasten oder Wischen blättern. Das Bild ist ins Fenster eingepasst, ein Klick zeigt es in Originalgröße. Videos werden direkt abgespielt.
+  - **Diashow:** ▶ oben im Vollbild oder **Ordner … → ▶ Diashow**, auch mit der Leertaste. Der Takt (3, 5, 8 oder 15 Sekunden) lässt sich umschalten. Videos werden übersprungen.
+  - **Drehen:** ⟲ und ⟳ in den Bildinfos (Taste „i“) drehen ein JPEG verlustfrei. Bildband ändert nur die Ausrichtungsangabe in den EXIF-Daten, die Bilddaten bleiben unangetastet. Tags und Favoriten bleiben erhalten.
+- **Herunterladen und Teilen:** Ein einzelnes Bild lädt der Knopf in den Bildinfos im Original herunter. Am Handy teilt er es direkt, z. B. per Messenger. Mehrere ausgewählte Bilder lädt „⬇ Herunterladen“ in der Auswahlleiste als ZIP-Datei.
 - **Video-Vorschau:** Fährst du mit der Maus über ein Video oder hältst es am Handy gedrückt, läuft ein Daumenkino.
 - **Tags und Favoriten:**
   - Ein Bild kann beliebig viele Tags haben.
@@ -31,6 +37,8 @@ keine Cloud, keine Werbung und kein Tracking.
   - Standardziel ist der Ordner „Import“ 📥. Er steht in der Ordneransicht immer ganz oben, auch solange er noch leer ist; angelegt wird er erst beim ersten Import.
   - Doppeltes erkennt Bildband und importiert es nicht zweimal.
   - „🔁 Ähnliche Serien finden“ schlägt Serienbilder vor: Aufnahmen, die kurz nacheinander entstanden und fast gleich aussehen. Das schärfste ist mit ★ markiert. „Doppler auswählen“ wählt die übrigen aus. Du kannst einzelne davon wieder abwählen und den Rest mit „🗄 Ins Archiv …“ nach `_Archiv\Duplikate\Serien` legen. Bildband schlägt nur vor; ohne deinen Klick passiert nichts. Archivierte Bilder erscheinen nicht im Album und kommen nicht in die Sicherung.
+  - Das geht genauso für Ordner, die schon im Album liegen: **Ordner … → 🔁 Ähnliche Serien finden**.
+  - **Sortierhilfe:** Im Ordner „Import“ teilt „🧭 Sortierhilfe“ die Bilder in Gruppen nach Tagen und Ausflügen (neue Gruppe nach mehr als 4 Stunden Pause). Jede Gruppe lässt sich mit einem Klick in einen Ordner verschieben. Liegen in einem Ordner schon Bilder von denselben Tagen, schlägt Bildband ihn vor.
 - **Sicherung:** Der Knopf „💾 Sicherung“ auf der Startseite sichert alle Bilder und Videos samt Tags und Favoriten auf eine andere Platte, z. B. eine USB-Platte.
   - Die Platte muss nicht leer sein: Bildband schreibt nur in den Ordner `Bildband-Sicherung` und prüft vorher den Platz.
   - Spätere Sicherungen kopieren nur Neues. Verschobene Dateien werden nur nachgezogen, und jede Datei wird gegen ihre Prüfsumme geprüft.
@@ -82,9 +90,10 @@ Weitere Optionen:
 
 ## Datenschutz und Sicherheit
 
-- Alles läuft auf deinem PC. Bildband nutzt keine externen Dienste, keine CDNs, kein Tracking und keine Cookies.
+- Alles läuft auf deinem PC. Bildband nutzt keine CDNs, kein Tracking und keine Cookies.
+- Einzige Ausnahme ist die Karte: Ihre Kartenbilder lädt der Browser von OpenStreetMap (tile.openstreetmap.org), aber nur, wenn du den Reiter „Karte“ öffnest. Dabei sieht OpenStreetMap deine IP-Adresse und den Kartenausschnitt. Deine Fotos und ihre Positionen verlassen den PC nicht.
 - Bildband schreibt eigene Daten (Index, Vorschaubilder, Tags) nur in den Unterordner `daten\`. Er ist von Git ausgeschlossen.
-- Im Album ändert Bildband nur etwas, wenn du ausdrücklich klickst: Ordner verwalten, in den Papierkorb legen, importieren, eine Sicherung zurückspielen. Endgültig gelöscht wird nur, wenn du den Papierkorb leerst, und nur, was darin liegt.
+- Im Album ändert Bildband nur etwas, wenn du ausdrücklich klickst: Ordner verwalten, in den Papierkorb oder ins Archiv legen, importieren, ein Bild drehen, eine Sicherung zurückspielen. Endgültig gelöscht wird nur, wenn du den Papierkorb leerst, und nur, was darin liegt.
 - Ausgeliefert werden nur Dateien aus dem Index, über ihre ID. Pfade aus Anfragen verwendet Bildband nie direkt.
 - **Hinweis:** Ohne `--nur-pc` ist Bildband für alle Geräte im selben WLAN erreichbar, ohne Passwort. Nutze das nur in einem vertrauenswürdigen Heimnetz. Eine Zugangs-PIN ist geplant.
 
@@ -100,6 +109,10 @@ kern/                    Server (Python, nur Standardbibliothek + OpenCV/NumPy)
   tags.py                Tags und Favoriten
   sicherung.py           Sicherung auf eine andere Platte und Zurückspielen
   umwandeln.py           alte Videoformate mit ffmpeg fürs Abspielen umwandeln
+  suche.py               freie Suche, „An diesem Tag“, Sortierhilfe
+  serien.py              ähnliche Serienbilder finden
+  karte.py               GPS-Positionen für die Karte auslesen
+  bearbeiten.py          verlustfrei drehen, ins Archiv legen
   papierkorb.py, ordner.py, eingang.py, iphone*.ps1
 web/                     Oberfläche: HTML, CSS, JavaScript (ES-Module, ohne Framework und ohne Build)
 docs/                    Projektseite (GitHub Pages)

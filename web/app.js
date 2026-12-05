@@ -1,6 +1,7 @@
 // Bildband – Oberfläche: Ordner, Zeitleiste, Bildraster. Navigation über die Adresse (#/...).
 import { oeffneVollbild } from './vollbild.js';
-import { zustand, loeschen, wiederherstellen, postJson, meldung } from './aktionen.js';
+import { zustand, loeschen, wiederherstellen, postJson, meldung, medienUrl, herunterladen, teilen, teilenMoeglich } from './aktionen.js';
+import { zeigeKarte } from './karte.js';
 import { dublettenVergleich } from './dubletten.js';
 import { tagDialog, tagChip, favoritSetzen, alleTags } from './tags.js';
 import { zeigeImport } from './import.js';
@@ -71,7 +72,7 @@ function vorschauBildUrl(url, alt) {
   });
   return img;
 }
-const vorschauBild = (id, alt) => vorschauBildUrl(`/vorschau/${id}`, alt);
+const vorschauBild = (id, alt) => vorschauBildUrl(medienUrl('vorschau', id), alt);
 
 function karte(href, name, unterzeile, titelId, symbol = '📁') {
   const bild = titelId
@@ -88,6 +89,14 @@ const auswahlLeiste = document.getElementById('auswahl');
 const auswahlText = document.getElementById('auswahl-text');
 const auswahlAktion = document.getElementById('auswahl-aktion');
 
+const bekannt = new Map();   // id -> Datei-Angaben aller angezeigten Kacheln (z. B. Name fürs Herunterladen)
+const auswahlLaden = document.getElementById('auswahl-laden');
+auswahlLaden.addEventListener('click', () => {
+  const dateien = [...auswahl.ids].map((id) => bekannt.get(id) || { id, n: '' });
+  if (!dateien.length) return;
+  if (dateien.length > 1 && !(teilenMoeglich() && dateien.length <= 20)) meldung(`${anzahlText(dateien.length)} werden als ZIP-Datei heruntergeladen …`);
+  (teilenMoeglich() ? teilen : herunterladen)(dateien);
+});
 const auswahlTags = document.getElementById('auswahl-tags');
 const auswahlFav = document.getElementById('auswahl-fav');
 const auswahlVerschieben = document.getElementById('auswahl-verschieben');
@@ -149,7 +158,8 @@ function auswahlStarten(aktion, { mitTags = false } = {}) {
   auswahl.aktiv = true; auswahl.ids.clear(); auswahl.aktion = aktion;
   auswahlAktion.hidden = !aktion;
   if (aktion) { auswahlAktion.textContent = aktion.text; auswahlAktion.className = 'knopf' + (aktion.gefahr ? ' gefahr' : ''); }
-  auswahlTags.hidden = auswahlFav.hidden = !mitTags;
+  auswahlTags.hidden = auswahlFav.hidden = auswahlLaden.hidden = !mitTags;
+  auswahlLaden.textContent = teilenMoeglich() ? '⇪ Teilen' : '⬇ Herunterladen';
   auswahlVerschieben.hidden = auswahlKopieren.hidden = !(mitTags && zustand.loeschenErlaubt);
   document.body.classList.add('waehlen'); auswahlLeiste.hidden = false; auswahlZaehlen();
   document.querySelectorAll('.auswaehlen-knopf').forEach(auswaehlenKnopfSetzen);
@@ -171,7 +181,7 @@ const sichtbareKacheln = () => [...inhalt.querySelectorAll('.kachel[data-id]')];
 function auswahlZaehlen() {
   const n = auswahl.ids.size;
   auswahlText.textContent = `${zahl(n)} ausgewählt`;
-  auswahlAktion.disabled = auswahlTags.disabled = auswahlFav.disabled = auswahlVerschieben.disabled = auswahlKopieren.disabled = n === 0;
+  auswahlAktion.disabled = auswahlTags.disabled = auswahlFav.disabled = auswahlVerschieben.disabled = auswahlKopieren.disabled = auswahlLaden.disabled = n === 0;
   const k = sichtbareKacheln();
   const alleGewaehlt = k.length > 0 && k.every((x) => auswahl.ids.has(+x.dataset.id));
   auswahlAlle.textContent = alleGewaehlt ? 'Keine' : `Alle (${zahl(k.length)})`;
@@ -255,8 +265,13 @@ function daumenkino(k, id) {
   return { start, stopp };
 }
 
+// Serien im aktuell gezeigten Ordner (Ergebnis von „Ähnliche Serien finden“): id -> {nr, pos, n, beste, farbe}
+const serienMarken = new Map();
+let ordnerSerien = null;   // {pfad, serien}
+
 function kachel(dateien, i, { klick } = {}) {
   const d = dateien[i];
+  bekannt.set(d.id, d);
   let langGedrueckt = false;
   const k = el('button', { class: 'kachel', type: 'button', 'data-id': d.id, title: d.n + (d.x ? ' (Dublette)' : ''),
     onclick: (e) => {
@@ -271,6 +286,12 @@ function kachel(dateien, i, { klick } = {}) {
     d.x ? el('span', { class: 'dup', title: 'Dublette – antippen zeigt, wo die Kopien liegen', text: '⧉' }) : null,
     el('span', { class: 'haken', 'aria-hidden': 'true', text: '✓' }));
   if (auswahl.aktiv && auswahl.ids.has(d.id)) k.classList.add('gewaehlt');
+  const s = serienMarken.get(d.id);
+  if (s) {
+    k.classList.add('in-serie', s.farbe);
+    k.append(el('span', { class: 'serie-marke' + (s.beste ? ' beste' : ''), text: `${s.beste ? '★ ' : ''}Serie ${s.nr} · ${s.pos}/${s.n}` }));
+    k.title += s.beste ? '\nSchärfstes Bild der Serie (Vorschlag: behalten)' : '\nTeil einer Serie ähnlicher Bilder';
+  }
   if (d.t === 'video') {
     const dk = daumenkino(k, d.id); let halten = null;
     k.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !auswahl.aktiv) dk.start(); });
@@ -562,13 +583,16 @@ async function neuEinlesen() {
   indexLief = true; statusSpaeter(500);
 }
 
-function ordnerMenue(pfad, anzahl) {
+function ordnerMenue(pfad, anzahl, dateien = []) {
   const albumWechsel = !pfad && zustand.lokal;
   const knopf = (text, aktion, gefahr) => el('button', { type: 'button', class: 'menue-eintrag' + (gefahr ? ' gefahr' : ''), text,
     onclick: (e) => { e.target.closest('details').open = false; aktion(); } });
   const darf = zustand.loeschenErlaubt;
+  const bilder = dateien.filter((d) => d.t === 'bild').length;
   return el('details', { class: 'menue' }, el('summary', { class: 'knopf klein', text: 'Ordner …' }),
     el('div', { class: 'menue-liste' },
+      bilder ? knopf('▶ Diashow', () => oeffneVollbild(dateien, 0, { diashow: true })) : null,
+      bilder > 1 ? knopf('🔁 Ähnliche Serien finden', () => serienSuchen(pfad)) : null,
       knopf('⟳ Neu einlesen', neuEinlesen),
       darf ? knopf('＋ Neuer Unterordner', () => neuerOrdner(pfad)) : null,
       darf && pfad ? knopf('Umbenennen', () => ordnerUmbenennen(pfad)) : null,
@@ -577,11 +601,184 @@ function ordnerMenue(pfad, anzahl) {
       albumWechsel ? knopf('Album-Ordner ändern …', albumOrdnerAendern) : null));
 }
 
+// ---------- Ähnliche Serien in einem Album-Ordner (Vorschlag; läuft im Hintergrund) ----------
+async function serienSuchen(pfad) {
+  let z;
+  try { z = await holeJson(`/api/ordner/serien?start=1&pfad=${encodeURIComponent(pfad)}`); }
+  catch (e) { alert(e.message); return; }
+  const warten = async () => {
+    try { z = await holeJson(`/api/ordner/serien?pfad=${encodeURIComponent(pfad)}`); } catch { return; }
+    if (z.laeuft) { meldung(`Ähnliche Bilder werden gesucht … ${z.gesamt ? Math.floor(z.fertig * 100 / z.gesamt) + ' %' : ''}`); setTimeout(warten, 1200); return; }
+    if (z.fehler) { alert(z.fehler); return; }
+    serienSetzen(pfad, z.ergebnis || []);
+    const n = (z.ergebnis || []).length;
+    meldung(n ? `${n} ${n === 1 ? 'Serie' : 'Serien'} ähnlicher Bilder gefunden.` : 'Keine Serien ähnlicher Bilder gefunden.');
+    neuLaden();
+  };
+  meldung('Ähnliche Bilder werden gesucht …');
+  setTimeout(warten, 600);
+}
+function serienSetzen(pfad, serien) {
+  serienMarken.clear();
+  ordnerSerien = serien.length ? { pfad, serien } : null;
+  serien.forEach((s, i) => s.ids.forEach((id, j) => serienMarken.set(id, { nr: i + 1, pos: j + 1, n: s.ids.length, beste: id === s.beste, farbe: i % 2 ? 'serie-b' : 'serie-a' })));
+}
+function serienKasten(pfad) {
+  const s = ordnerSerien.serien;
+  const doppler = s.flatMap((x) => x.ids.filter((id) => id !== x.beste));
+  const archiv = el('button', { class: 'knopf klein', type: 'button', text: '🗄 Ins Archiv …', hidden: !zustand.loeschenErlaubt,
+    title: 'Ausgewählte Bilder nach _Archiv\\Duplikate\\Serien verschieben (nicht gelöscht, aber nicht mehr im Album)', onclick: async () => {
+      const ids = [...auswahl.ids];
+      if (!ids.length) { alert('Erst Bilder auswählen, z. B. mit „Doppler auswählen“.'); return; }
+      if (!confirm(`${anzahlText(ids.length)} ins Archiv legen?\n\nSie kommen nach „_Archiv\\Duplikate\\Serien\\Jahr\\Jahr-Monat“ im Album-Ordner. ` +
+        'Gelöscht wird nichts, aber sie erscheinen nicht mehr im Album und kommen nicht in die Sicherung.')) return;
+      let ok = 0; const fehler = [];
+      for (let i = 0; i < ids.length; i += 50) {
+        meldung(`Ins Archiv … ${Math.floor(i * 100 / ids.length)} %`);
+        try { const e = await postJson('/api/dateien/archivieren', { ids: ids.slice(i, i + 50) }); ok += e.ok; fehler.push(...e.fehler); }
+        catch (e) { fehler.push(e.message); break; }
+      }
+      if (fehler.length) alert(`${fehler.length} Datei(en) konnten nicht ins Archiv gelegt werden:\n\n` + fehler.slice(0, 10).join('\n'));
+      meldung(`${anzahlText(ok)} ins Archiv gelegt (_Archiv\\Duplikate\\Serien).`);
+      serienSetzen(pfad, s.map((x) => ({ ...x, ids: x.ids.filter((id) => !ids.includes(id)) })).filter((x) => x.ids.length > 1));
+      auswahlBeenden(); neuLaden();
+    } });
+  return el('div', { class: 'serien-kasten' },
+    el('p', { text: `${s.length} ${s.length === 1 ? 'Serie' : 'Serien'} mit ${zahl(s.reduce((n, x) => n + x.ids.length, 0))} ähnlichen Bildern. ` +
+      'Je Serie ist das schärfste mit ★ markiert. „Doppler auswählen“ wählt die übrigen aus. Tippe an, was du doch behalten willst. ' +
+      'Dann unten „In den Papierkorb“ oder hier „Ins Archiv“.' }),
+    el('div', { class: 'titel-knoepfe links' },
+      el('button', { class: 'knopf klein', type: 'button', text: `Doppler auswählen (${zahl(doppler.length)})`, onclick: () => {
+        if (!auswahl.aktiv) auswahlStarten(zustand.loeschenErlaubt ? loeschAktion : null, { mitTags: true });
+        for (const id of doppler) auswahl.ids.add(id);
+        for (const k of sichtbareKacheln()) { const an = auswahl.ids.has(+k.dataset.id); k.classList.toggle('gewaehlt', an); k.setAttribute('aria-pressed', an); }
+        auswahlZaehlen();
+        document.querySelector('.kachel.in-serie')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      } }),
+      archiv,
+      el('button', { class: 'knopf klein', type: 'button', text: 'Serien ausblenden', onclick: () => { serienSetzen(pfad, []); neuLaden(); } })));
+}
+
+// ---------- Sortierhilfe für den Import-Ordner: Aufnahmen nach Ausflügen/Tagen, mit Ordner-Vorschlägen ----------
+const WOCHENTAG = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+let sortierOffen = false;
+function tagText(d) {
+  const t = new Date(d.slice(0, 10) + 'T12:00:00');
+  return `${WOCHENTAG[t.getDay()]}, ${+d.slice(8, 10)}. ${MONATE[+d.slice(5, 7) - 1]} ${d.slice(0, 4)}`;
+}
+function sortierhilfe(pfad) {
+  const inhaltBox = el('div', { class: 'sortier-liste' });
+  const box = el('details', { class: 'sortierhilfe', open: sortierOffen || undefined },
+    el('summary', { class: 'knopf klein', text: '🧭 Sortierhilfe: nach Tagen und Ausflügen einsortieren' }), inhaltBox);
+  const verschieben = async (g, ziel) => {
+    try {
+      const e = await postJson('/api/dateien/verschieben', { ids: g.dateien.map((d) => d.id), ziel });
+      meldung(`${anzahlText(e.ok)} verschoben nach „${ziel || 'Album'}“.`);
+      if (e.fehler.length) alert(`${e.fehler.length} Datei(en) konnten nicht verschoben werden:\n\n` + e.fehler.slice(0, 10).join('\n'));
+    } catch (e) { alert(e.message); }
+    neuLaden();
+  };
+  const laden = async () => {
+    inhaltBox.replaceChildren(el('p', { class: 'hinweis klein', text: 'Wird gruppiert …' }));
+    const gruppen = await holeJson('/api/sortierhilfe?pfad=' + encodeURIComponent(pfad));
+    let pos = 0;
+    const mehr = el('button', { class: 'knopf klein', type: 'button', onclick: () => anhaengen() });
+    const anhaengen = () => {
+      for (const ende = Math.min(gruppen.length, pos + 20); pos < ende; pos++) {
+        const g = gruppen[pos];
+        const zeit = g.von ? `${tagText(g.von)}${g.bis.slice(0, 10) !== g.von.slice(0, 10) ? ' – ' + tagText(g.bis) : ''}, ${g.von.slice(11, 16)}–${g.bis.slice(11, 16)} Uhr` : 'ohne Datum';
+        const zielKnoepfe = g.vorschlaege.map((v) => el('button', { class: 'knopf klein vorschlag-knopf', type: 'button',
+          title: `${anzahlText(v.anzahl)} vom selben Tag liegen schon dort`, text: `→ ${v.ordner}`,
+          onclick: () => { if (confirm(`${anzahlText(g.dateien.length)} nach „${v.ordner}“ verschieben?`)) verschieben(g, v.ordner); } }));
+        mehr.before(el('section', { class: 'sortier-gruppe' },
+          el('div', { class: 'sortier-kopf' }, el('strong', { text: zeit }), el('span', { class: 'zahl', text: anzahlText(g.dateien.length) })),
+          el('div', { class: 'sortier-bilder' }, ...g.dateien.slice(0, 8).map((_, i) => kachel(g.dateien, i))),
+          el('div', { class: 'titel-knoepfe links' },
+            el('button', { class: 'knopf klein', type: 'button', text: '↦ Verschieben nach …', onclick: async () => {
+              const ziel = await ordnerWaehlen(`${anzahlText(g.dateien.length)} verschieben nach …`, () => true);
+              if (ziel != null) verschieben(g, ziel);
+            } }),
+            el('button', { class: 'knopf klein', type: 'button', text: 'Auswählen', title: 'Diese Gruppe auswählen, z. B. um Tags zu vergeben oder zu löschen', onclick: () => {
+              if (!auswahl.aktiv) auswahlStarten(zustand.loeschenErlaubt ? loeschAktion : null, { mitTags: true });
+              for (const d of g.dateien) auswahl.ids.add(d.id);
+              for (const k of sichtbareKacheln()) { const an = auswahl.ids.has(+k.dataset.id); k.classList.toggle('gewaehlt', an); }
+              auswahlZaehlen();
+            } }),
+            ...zielKnoepfe)));
+      }
+      mehr.textContent = `Weitere Gruppen (${zahl(gruppen.length - pos)})`; mehr.hidden = pos >= gruppen.length;
+    };
+    inhaltBox.replaceChildren(el('p', { class: 'hinweis klein', text: `${zahl(gruppen.length)} Gruppen. Eine neue Gruppe beginnt, wenn zwischen zwei Aufnahmen mehr als 4 Stunden liegen. ` +
+      'Die Knöpfe „→ Ordner“ schlagen Ordner vor, in denen schon Bilder von denselben Tagen liegen.' }), mehr);
+    anhaengen();
+  };
+  box.addEventListener('toggle', () => { sortierOffen = box.open; if (box.open && !inhaltBox.childElementCount) laden().catch((e) => inhaltBox.replaceChildren(el('p', { class: 'hinweis', text: e.message }))); });
+  if (sortierOffen) setTimeout(() => { if (!inhaltBox.childElementCount) laden(); });
+  return box;
+}
+
+// ---------- „An diesem Tag“: Aufnahmen vom heutigen Kalendertag aus früheren Jahren ----------
+async function anDiesemTagStreifen() {
+  let liste;
+  try { liste = await holeJson('/api/andiesemtag'); } catch { return null; }
+  if (!liste.length) return null;
+  const heute = new Date();
+  const jahre = (d) => heute.getFullYear() - +d.d.slice(0, 4);
+  return el('section', { class: 'heute' },
+    el('div', { class: 'heute-kopf' }, el('h2', { class: 'abschnitt', text: `📅 An diesem Tag · ${heute.getDate()}. ${MONATE[heute.getMonth()]}` }),
+      el('a', { class: 'knopf klein', href: '#/andiesemtag', text: `Alle ${zahl(liste.length)} ansehen` })),
+    el('div', { class: 'heute-reihe' }, ...liste.slice(0, 14).map((d, i) => {
+      const k = kachel(liste, i);
+      k.append(el('span', { class: 'heute-jahr', text: jahre(d) === 1 ? 'vor 1 Jahr' : `vor ${jahre(d)} Jahren` }));
+      return k;
+    })));
+}
+async function zeigeAnDiesemTag() {
+  setzeReiter('ordner');
+  const heute = new Date();
+  setzePfad([{ name: 'Album', href: '#/ordner/' }, { name: 'An diesem Tag' }]);
+  const liste = await holeJson('/api/andiesemtag');
+  inhalt.replaceChildren(titel(`An diesem Tag · ${heute.getDate()}. ${MONATE[heute.getMonth()]}`, liste.length, liste.length ? groessenSchalter() : null,
+    liste.length ? auswaehlenKnopf() : null),
+    liste.length ? raster(liste, { monatsKoepfe: true }) : el('p', { class: 'hinweis', text: 'Von diesem Kalendertag gibt es aus früheren Jahren keine Aufnahmen.' }));
+}
+
+// ---------- Freie Suche über Ordner, Dateinamen, Tags, Jahr und Monat ----------
+async function zeigeSuche(start) {
+  setzeReiter('suche'); setzePfad([{ name: 'Suche' }]);
+  const feld = el('input', { type: 'search', class: 'suche-feld', placeholder: 'z. B. Bremen 2019, Weihnachten, Urlaub Mai', 'aria-label': 'Suchen', enterkeyhint: 'search', value: start });
+  const ergebnis = el('div', { class: 'suche-ergebnis' });
+  let stand = 0, uhr = null;
+  const suchen = async () => {
+    const q = feld.value.trim(); const meins = ++stand;
+    history.replaceState(null, '', q ? '#/suche/' + encodeURIComponent(q) : '#/suche');
+    if (!q) { ergebnis.replaceChildren(el('p', { class: 'hinweis klein', text: 'Gesucht wird in Ordnernamen, Dateinamen und Tags. Jahreszahlen (2019) und Monatsnamen (Mai) grenzen nach Datum ein. Mehrere Wörter: alle müssen passen.' })); return; }
+    ergebnis.replaceChildren(el('p', { class: 'hinweis klein', text: 'Sucht …' }));
+    let r;
+    try { r = await holeJson('/api/suche?q=' + encodeURIComponent(q)); } catch (e) { ergebnis.replaceChildren(el('p', { class: 'hinweis', text: e.message })); return; }
+    if (meins !== stand) return;
+    const teile = [];
+    if (r.ordner.length) teile.push(el('h2', { class: 'abschnitt', text: `Ordner (${zahl(r.ordner.length)})` }),
+      el('div', { class: 'such-ordner' }, ...r.ordner.map((o) => el('a', { class: 'knopf klein', href: ordnerHref(o), text: '📁 ' + o }))));
+    if (r.dateien.length) teile.push(el('div', { class: 'titelzeile' }, el('h2', { class: 'abschnitt', text: `Bilder und Videos (${zahl(r.dateien.length)}${r.mehr ? '+' : ''})` }),
+      el('span', { class: 'titel-knoepfe' }, groessenSchalter(), auswaehlenKnopf())), raster(r.dateien, { monatsKoepfe: true }));
+    if (r.mehr) teile.push(el('p', { class: 'hinweis klein', text: 'Es gibt noch mehr Treffer. Ein weiteres Wort grenzt die Suche ein.' }));
+    if (!teile.length) teile.push(el('p', { class: 'hinweis', text: 'Nichts gefunden.' }));
+    ergebnis.replaceChildren(...teile);
+  };
+  feld.addEventListener('input', () => { clearTimeout(uhr); uhr = setTimeout(suchen, 350); });
+  inhalt.replaceChildren(titel('Suche', null), feld, ergebnis);
+  feld.focus();
+  await suchen();
+}
+
 async function zeigeOrdner(pfad) {
   setzeReiter('ordner');
   const teile = pfad ? pfad.split('\\') : [];
   setzePfad([{ name: 'Album', href: '#/ordner/' }, ...teile.map((t, i) => ({ name: t, href: '#/ordner/' + kodiere(teile.slice(0, i + 1).join('\\')) }))]);
+  if (ordnerSerien && ordnerSerien.pfad !== pfad) serienSetzen(pfad, []);   // Serien gelten nur für ihren Ordner
   let d;
+  const heute = !pfad ? anDiesemTagStreifen() : null;
   try { d = await holeJson('/api/ordner?pfad=' + encodeURIComponent(pfad)); }
   catch (e) {   // Ordner gibt es nicht mehr (z. B. leer geworden und entfernt): zum nächsten vorhandenen übergeordneten
     if (pfad && /unbekannt/i.test(e.message)) { location.replace(ordnerHref(teile.slice(0, -1).join('\\'))); return; }
@@ -591,7 +788,9 @@ async function zeigeOrdner(pfad) {
   const kinder = [titel(teile.at(-1) || 'Album', d.anzahl, d.dateien.length ? groessenSchalter() : null,
     d.dateien.length ? auswaehlenKnopf() : null,
     !pfad && zustand.lokal ? el('a', { class: 'knopf klein', href: '#/sicherung', text: '💾 Sicherung', title: 'Album auf eine andere Platte sichern oder eine Sicherung zurückspielen' }) : null,
-    ordnerMenue(pfad, d.anzahl))];
+    ordnerMenue(pfad, d.anzahl, d.dateien))];
+  const streifen = heute ? await heute : null;
+  if (streifen) kinder.push(streifen);
   if (!pfad && zustand.albumFehlt) {
     kinder.push(el('div', { class: 'sich-box warnung' },
       el('strong', { text: `Das Album wurde nicht gefunden${zustand.album ? ': ' + zustand.album : ''}.` }),
@@ -606,6 +805,8 @@ async function zeigeOrdner(pfad) {
   }
   if (d.dateien.length) {
     if (d.ordner.length) kinder.push(el('h2', { class: 'abschnitt', text: `In diesem Ordner (${zahl(d.dateien.length)})` }));
+    if (d.import && d.dateien.length > 1 && zustand.loeschenErlaubt) kinder.push(sortierhilfe(pfad));
+    if (ordnerSerien?.pfad === pfad) kinder.push(serienKasten(pfad));
     kinder.push(raster(d.dateien));
   }
   if (!d.ordner.length && !d.dateien.length) kinder.push(el('p', { class: 'hinweis', text: d.import
@@ -936,6 +1137,10 @@ async function route(_e, { oben = true } = {}) {
     else if (art === 'sicherung') await zeigeSicherung(inhalt, { el, setzePfad, setzeReiter });
     else if (art === 'tags') await zeigeTags(rest[0]);
     else if (art === 'favoriten') await zeigeTags('fav');
+    else if (art === 'suche') await zeigeSuche(rest.length ? decodeURIComponent(rest.join('/')) : '');
+    else if (art === 'andiesemtag') await zeigeAnDiesemTag();
+    else if (art === 'karte') await zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson, postJson, raster, titel, zahl, anzahlText,
+      auswaehlenKnopf, groessenSchalter, vorschauUrl: (id) => medienUrl('vorschau', id) });
     else await zeigeOrdner(art === 'ordner' ? dekodiere(rest.join('/')) : '');
     if (oben) { inhalt.focus({ preventScroll: true }); window.scrollTo(0, 0); }
     else window.scrollTo(0, y);

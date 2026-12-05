@@ -179,6 +179,10 @@ function loeschenKaestchen(titel) {
   return el('label', { class: 'import-kaestchen', title: titel }, box, el('span', { text: 'Nach dem Import auf dem iPhone löschen' }));
 }
 
+// Läuft gerade ein Import (gesteuert von dieser Seite)? Dann kein zweiter Start und Warnung beim Neuladen/Schließen.
+let importLaeuft = false;
+const warnen = (e) => { e.preventDefault(); e.returnValue = ''; };
+
 // ---------- Die Ansicht ----------
 let iphoneUhr = null;
 let nachImportLoeschen = false;   // Kästchen „Nach dem Import auf dem iPhone löschen“
@@ -337,7 +341,12 @@ export async function zeigeImport(inhalt, ctx) {
   const iphoneKaestchen = vomIphone && zustand.loeschenErlaubt
     ? loeschenKaestchen(`${zahl(vomIphone)} Bilder im Eingang stammen per USB vom iPhone`) : null;
 
+  if (importLaeuft) {   // Ansicht wurde während eines Imports neu aufgebaut: kein zweiter Start, Fortschritt zeigt die Meldung
+    importKnopf.disabled = archivKnopf.disabled = wegKnopf.disabled = true;
+    importKnopf.textContent = 'Import läuft …';
+  }
   importKnopf.addEventListener('click', async () => {
+    if (importLaeuft) { alert('Es läuft schon ein Import. Bitte warten, bis er fertig ist.'); return; }
     const wahl = await importDialog(gewaehlt.size, info, ordnerWaehlen, ctx.letzterOrdner?.() || '');
     if (!wahl) return;
     for (const name of wahl.neue_tags) {
@@ -346,14 +355,32 @@ export async function zeigeImport(inhalt, ctx) {
     }
     const ids = [...gewaehlt]; let ok = 0, da = 0; const fehler = [], ordner = new Set(), sicher = [];
     const loeschenDanach = nachImportLoeschen && iphoneKaestchen;   // nur, wenn das Kästchen sichtbar und angehakt ist
-    importKnopf.disabled = wegKnopf.disabled = true;
-    for (let i = 0; i < ids.length; i += 25) {
-      text.textContent = `Wird importiert … ${zahl(i)} / ${zahl(ids.length)}`;
+    importKnopf.disabled = wegKnopf.disabled = archivKnopf.disabled = aufhebenKnopf.disabled = true;
+    // Fortschritt: Balken mit Prozent, dazu eine laufende Sekundenanzeige – so sieht man, dass es nicht hängt
+    // (große Videos brauchen pro Datei länger; in kleinen Stapeln, damit der Balken oft weiterrückt)
+    const balken = el('progress', { class: 'iphone-balken import-balken', max: ids.length, value: 0 });
+    leiste.insertBefore(balken, text.nextSibling);
+    const t0 = Date.now(); let stapelStart = t0, fertig = 0;
+    const anzeigen = () => {
+      const p = Math.floor(fertig * 100 / ids.length), s = Math.round((Date.now() - stapelStart) / 1000);
+      const rest = fertig ? Math.round((Date.now() - t0) / fertig * (ids.length - fertig) / 60000) : null;
+      text.textContent = `Wird importiert … ${p} % (${zahl(fertig)} / ${zahl(ids.length)})` +
+        (s >= 5 ? ` · arbeitet seit ${s} s an den nächsten Dateien` : '') + (rest ? ` · noch etwa ${rest} min` : '');
+      balken.value = fertig;
+    };
+    const ticker = setInterval(anzeigen, 1000);
+    importLaeuft = true;
+    window.addEventListener('beforeunload', warnen);
+    for (let i = 0; i < ids.length; i += 5) {
+      stapelStart = Date.now(); anzeigen();
       try {
-        const e = await postJson('/api/eingang/importieren', { ...wahl, ids: ids.slice(i, i + 25) });
+        const e = await postJson('/api/eingang/importieren', { ...wahl, ids: ids.slice(i, i + 5) });
         ok += e.ok; da += e.schon; fehler.push(...e.fehler); e.ordner.forEach((o) => ordner.add(o)); sicher.push(...e.hashes);
       } catch (e) { fehler.push(e.message); break; }
+      fertig = Math.min(ids.length, i + 5);
     }
+    clearInterval(ticker); fertig = ids.length; anzeigen();
+    importLaeuft = false; window.removeEventListener('beforeunload', warnen);
     // Häkchen gesetzt: was jetzt sicher im Album liegt, auf dem iPhone löschen (der Server prüft das noch einmal)
     if (loeschenDanach && sicher.length) await iphoneLoeschenStarten(sicher);
     const ziel = ordner.size === 1 ? [...ordner][0] : (wahl.art === 'import' ? info.import_ordner : null);
