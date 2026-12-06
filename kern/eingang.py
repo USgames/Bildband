@@ -340,6 +340,56 @@ def _loeschen_lauf(zeilen):
         iphone_zustand.update(laeuft=False, schritt='fertig', ende=time.strftime('%H:%M'))
         _vorgemerkte_starten()
 
+# ---------- Import zurücksetzen: Reste in daten\ aufräumen (nie im Album) ----------
+def zuruecksetzen(con, vergessen=False):
+    """Räumt nur Bildbands eigene Arbeitsdateien auf: Zwischenkopien vom Smartphone, halbe Übertragungen (.teil),
+    Dateien im Eingang ohne Eintrag (und Einträge ohne Datei), Import-Vorschaubilder ohne Eingangsbild, die letzte
+    Fehlermeldung. Die Datenbank-Einträge der Bilder im Eingang, alles im Album und daten\\eingang\\.iphone\\sicherung
+    (Dateien, die nicht zum Album passten) bleiben. Mit vergessen=True wird außerdem die Liste „sicher im Album,
+    auf dem Smartphone noch zu löschen“ geleert – Bildband merkt sich weiter, was schon geholt wurde.
+    Liefert {'dateien', 'bytes', 'vergessen'} oder None, solange am Smartphone etwas läuft."""
+    import shutil
+    if iphone_zustand['laeuft']: return None
+    erg = {'dateien': 0, 'bytes': 0, 'vergessen': 0}
+    def weg(p):
+        try: g = os.path.getsize(p); os.remove(p); erg['dateien'] += 1; erg['bytes'] += g
+        except OSError: pass
+    # 1. Arbeitsordner des USB-Abrufs/-Löschens (außer der Sicherung nicht passender Dateien)
+    iph = os.path.join(ORDNER, '.iphone')
+    if os.path.isdir(iph):
+        for name in os.listdir(iph):
+            p = os.path.join(iph, name)
+            if os.path.normcase(p) == os.path.normcase(SICHERUNG): continue
+            if os.path.isdir(p):
+                for wurzel, _, dateien in os.walk(p):
+                    for d in dateien: weg(os.path.join(wurzel, d))
+                shutil.rmtree(p, ignore_errors=True)
+            else: weg(p)
+    # 2. Eingang: Dateien ohne Eintrag, halbe Übertragungen; Einträge, deren Datei fehlt
+    bekannt = {r['datei']: r['id'] for r in con.execute('SELECT id, datei FROM eingang')}
+    if os.path.isdir(ORDNER):
+        for name in os.listdir(ORDNER):
+            p = os.path.join(ORDNER, name)
+            if os.path.isfile(p) and name not in bekannt: weg(p)
+    with con:
+        for datei, eid in bekannt.items():
+            if not datei or not os.path.isfile(os.path.join(ORDNER, datei)):
+                con.execute('DELETE FROM eingang WHERE id=?', (eid,))
+    # 3. Vorschaubilder des Imports, zu denen es kein Eingangsbild mehr gibt
+    noch = {r[0] for r in con.execute('SELECT id FROM eingang')}
+    for art in ('import', 'importanzeige'):
+        basis = os.path.join(db.DATEN, art)
+        for wurzel, _, dateien in os.walk(basis):
+            for d in dateien:
+                stamm = os.path.splitext(d)[0]
+                if not (stamm.isdigit() and int(stamm) in noch): weg(os.path.join(wurzel, d))
+    # 4. Liste „auf dem Smartphone noch zu löschen“ vergessen (Fotos bleiben auf dem Smartphone)
+    if vergessen:
+        with con:
+            erg['vergessen'] = con.execute('UPDATE iphone_bekannt SET ordner=NULL WHERE ordner IS NOT NULL AND geloescht_am IS NULL').rowcount
+    iphone_zustand.update(schritt='', fertig=0, gesamt=0, neu=0, geloescht=0, fehler=None, ende=None)
+    return erg
+
 # ---------- Welches Smartphone ist angeschlossen? (nur für die Beschriftung) ----------
 def geraet_name():
     """Name des angeschlossenen Smartphones unter „Dieser PC“ (z. B. „Apple iPhone“, „Galaxy S23“) oder None.

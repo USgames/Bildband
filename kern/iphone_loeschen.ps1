@@ -38,7 +38,11 @@ function Finde($ordner, $name) {
 }
 
 New-Item -ItemType Directory -Force -Path $Ziel | Out-Null
-$zielNs = $sh.NameSpace($Ziel)
+# Die gerade uebertragene Datei landet in einem eigenen Unterordner; fertige .teil-Dateien liegen in $Ziel und
+# werden von Bildband geprueft. So raeumt das Skript nie eine Datei weg, die Bildband gerade liest.
+$jetzt = Join-Path $Ziel 'jetzt'
+New-Item -ItemType Directory -Force -Path $jetzt | Out-Null
+$zielNs = $sh.NameSpace($jetzt)
 # Fehlerdialoge des Explorers schliessen, sonst haengt MoveHere ewig (siehe geraet.ps1)
 $wache = [hashtable]::Synchronized(@{ n = 0 })
 [void](Starte-Dialogwache $wache)
@@ -84,14 +88,14 @@ foreach ($zeile in [IO.File]::ReadAllLines($Liste)) {
     if (-not $it) { Melde @{ art = 'fehler'; code = 'nicht_gefunden'; name = $name; weiter = $true }; continue }
     if ((Eigenschaft $it 'System.Size') -ne $groesse) { Melde @{ art = 'fehler'; code = 'nicht_gefunden'; name = $name; weiter = $true }; continue }
 
-    Get-ChildItem -LiteralPath $Ziel -File | Remove-Item -Force
+    Get-ChildItem -LiteralPath $jetzt -File | Remove-Item -Force -ErrorAction SilentlyContinue
     $dialogeVorher = $wache.n
     $zielNs.MoveHere($it, 20)   # 4 = ohne Fortschrittsfenster, 16 = ohne Rueckfragen
     $datei = $null; $nullSeit = 0; $letzte = -1; $ruhig = 0
     for ($i = 0; $i -lt 2400; $i++) {
         Start-Sleep -Milliseconds 250
         if ($wache.n -ne $dialogeVorher) { break }   # Kopierfehler gemeldet: abbrechen, nichts als geloescht melden
-        $f = Get-ChildItem -LiteralPath $Ziel -File | Select-Object -First 1
+        $f = Get-ChildItem -LiteralPath $jetzt -File | Select-Object -First 1
         $laenge = if ($f) { $f.Length } else { 0 }
         if ($laenge -eq 0) { $nullSeit++; if ($nullSeit -ge 120) { break }; continue }
         if ($laenge -eq $letzte) { $ruhig++ } else { $ruhig = 0 }

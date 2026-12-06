@@ -406,6 +406,15 @@ class Handler(BaseHTTPRequestHandler):
             if 'iphone_nach_import_loeschen' not in daten: return self._fehler(400, 'unbekannte Einstellung')
             db.einstellung_speichern(iphone_nach_import_loeschen=bool(daten['iphone_nach_import_loeschen']))
             return self._json({'ok': True})
+        if was == 'zuruecksetzen':   # Reste in daten\ aufräumen; das Album bleibt unberührt
+            if not self._lokal(): return self._fehler(403, 'Zurücksetzen geht nur am PC, auf dem Bildband läuft.')
+            with _schreib_sperre:   # nicht mitten in einen Import hinein
+                con = db.verbinden()
+                try: erg = eingang.zuruecksetzen(con, bool(daten.get('vergessen')))
+                finally: con.close()
+            if erg is None: return self._fehler(409, 'Am Smartphone läuft gerade etwas. Bitte warten, bis es fertig ist.')
+            print(f"Import zurückgesetzt: {erg['dateien']} Datei(en), {erg['vergessen']} vergessen", flush=True)
+            return self._json(erg)
         if was in ('importieren', 'verschieben', 'kopieren', 'archivieren') and not self.loeschen_erlaubt:
             return self._fehler(403, 'Änderungen am Album sind abgeschaltet (Bildband wurde mit --ohne-loeschen gestartet).')
         if not ids: return self._fehler(400, 'keine Dateien angegeben')

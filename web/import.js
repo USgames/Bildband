@@ -348,8 +348,30 @@ export async function zeigeImport(inhalt, ctx) {
     await hochladen(medien, (t) => { fortschritt.textContent = t; }, weg); zeigeImport(inhalt, ctx);
   };
 
+  // Zurücksetzen: Bildbands Arbeitsreste in daten\ aufräumen (nur am PC; das Album bleibt unberührt)
+  const resetKnopf = zustand.lokal ? el('button', { class: 'knopf klein', type: 'button', text: '🧹 Import zurücksetzen …', disabled: iz.laeuft,
+    title: iz.laeuft ? 'Geht, sobald der laufende Vorgang am Smartphone fertig ist' : 'Reste von abgebrochenen Übertragungen und alte Meldungen entfernen. Das Album bleibt unverändert.',
+    onclick: async () => {
+      if (importLaeuft || hochladenLaeuft) { alert('Es läuft gerade ein Import bzw. eine Übertragung. Bitte warten, bis sie fertig ist.'); return; }
+      if (!confirm('Import zurücksetzen?\n\nBildband entfernt seine eigenen Arbeitsreste im Ordner „daten“: halbe Übertragungen, ' +
+        'Zwischenkopien vom Smartphone, verwaiste Vorschaubilder und die letzte Fehlermeldung.\n\n' +
+        (liste.length ? `Die ${dateien(liste.length)} im Eingang bleiben. ` : '') + 'Im Album ändert sich nichts.')) return;
+      let vergessen = false;
+      if (info.iphone_sicher) vergessen = confirm(`Auch die Liste „${zahl(info.iphone_sicher)} sicher im Album“ vergessen?\n\n` +
+        'Das sind Fotos, die schon im Album liegen und die Bildband noch auf dem Smartphone löschen würde (auch von früher angeschlossenen Geräten). ' +
+        'Vergessen heißt: Bildband löscht sie dort nicht mehr. Die Fotos bleiben auf dem Smartphone; löschen kannst du sie dann in der Fotos- bzw. Galerie-App. ' +
+        'Bereits Geholtes holt Bildband trotzdem nicht noch einmal.\n\nOK = vergessen, Abbrechen = Liste behalten');
+      try {
+        const e = await postJson('/api/eingang/zuruecksetzen', { vergessen });
+        const mb = (e.bytes / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 });
+        meldung(`Import zurückgesetzt: ${zahl(e.dateien)} Restdatei(en) entfernt (${mb} MB)` +
+          (e.vergessen ? `, Liste mit ${zahl(e.vergessen)} Fotos vergessen` : '') + '.');
+      } catch (err) { alert(err.message); }
+      zeigeImport(inhalt, ctx);
+    } }) : null;
   const kopf = el('div', { class: 'titelzeile' }, el('h1', { text: 'Import' }),
-    el('span', { class: 'zahl', text: liste.length ? `${dateien(liste.length)} im Eingang` : 'Eingang leer' }));
+    el('span', { class: 'zahl', text: liste.length ? `${dateien(liste.length)} im Eingang` : 'Eingang leer' }),
+    resetKnopf ? el('span', { class: 'titel-knoepfe' }, resetKnopf) : null);
   if (!liste.length) {
     inhalt.replaceChildren(kopf, hinzu, el('p', { class: 'hinweis', text: 'Im Eingang liegt nichts. Hole Bilder mit einem der Knöpfe oben. Erst wenn du sie auswählst und „Importieren“ tippst, kommen sie ins Album.' }));
     return;

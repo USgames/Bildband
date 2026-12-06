@@ -6,6 +6,11 @@ Hier steht, was sich an Bildband geändert hat, das Neueste zuerst.
 
 ## 6. Dezember 2026
 
+- **Neu:** Der Knopf **„🧹 Import zurücksetzen …“** auf der Import-Seite räumt Bildbands Arbeitsreste im Ordner `daten` auf.
+  - Er entfernt halbe Übertragungen, Zwischenkopien vom Smartphone, verwaiste Vorschaubilder und alte Fehlermeldungen.
+  - Auf Wunsch vergisst er auch die Liste der Fotos, die Bildband noch auf dem Smartphone löschen würde.
+  - Album und Bilder im Eingang bleiben unverändert.
+- **Behoben:** Beim Löschen auf dem Smartphone konnte die Meldung „Datei kann nicht entfernt werden … von einem anderen Prozess verwendet“ das Löschen abbrechen.
 - **Verbessert:** „Ähnliche Serien finden“ heißt jetzt verständlicher **„Ähnliche Bilder finden“**.
 - **Verbessert:** Die Diashow geht jetzt in jeder Ansicht, nicht nur im Ordner. Der Knopf **„▶ Diashow“** steht neben der Bildgröße (Normal, Groß, Sehr groß) und zeigt genau die Bilder, die gerade zu sehen sind: Ordner, Tags, Suche, Zeitleiste, Karte oder „An diesem Tag“. Im Ordnermenü steht er nicht mehr.
 - **Verbessert:** Ordnernamen als Tags wechseln beim Verschieben jetzt sofort und vollständig.
