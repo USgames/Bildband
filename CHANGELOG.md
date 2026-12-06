@@ -6,6 +6,8 @@ Hier steht, was sich an Bildband geändert hat, das Neueste zuerst.
 
 ## 6. Dezember 2026
 
+- **Verbessert:** „Ähnliche Serien finden“ heißt jetzt verständlicher **„Ähnliche Bilder finden“**.
+- **Verbessert:** Die Diashow geht jetzt in jeder Ansicht, nicht nur im Ordner. Der Knopf **„▶ Diashow“** steht neben der Bildgröße (Normal, Groß, Sehr groß) und zeigt genau die Bilder, die gerade zu sehen sind: Ordner, Tags, Suche, Zeitleiste, Karte oder „An diesem Tag“. Im Ordnermenü steht er nicht mehr.
 - **Verbessert:** Ordnernamen als Tags wechseln beim Verschieben jetzt sofort und vollständig.
   - Ein Bild verliert den Tag des alten Ordners, auch wenn du ihn von Hand oder beim Import vergeben hattest.
   - Es bekommt gleich den Namen des neuen Ordners als Tag.

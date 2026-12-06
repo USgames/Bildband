@@ -1,5 +1,7 @@
 // Kachelgröße (Normal, Groß, Sehr groß) – eine gemeinsame Einstellung für alle Ansichten, pro Gerät im Browser gespeichert.
 // Die Wahl wirkt über eine Klasse am <html>-Element auf alle Bildraster (Ordner, Zeitleiste, Tags, Dubletten, Papierkorb, Import).
+import { oeffneVollbild } from './vollbild.js';
+
 const SCHLUESSEL = 'bildband.kachelgroesse';
 const ALT = 'bildband.importgroesse';   // frühere Einstellung der Importansicht wird übernommen
 export const GROESSEN = [['', 'Normal'], ['gross', 'Groß'], ['riesig', 'Sehr groß']];
@@ -18,8 +20,24 @@ function anwenden(wert) {
   document.querySelectorAll('.groessen-schalter button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.wert === wert)));
 }
 
-/** Knopfgruppe „Normal | Groß | Sehr groß“ für den Kopfbereich einer Ansicht. */
-export function groessenSchalter() {
+/** Knopfgruppe „Normal | Groß | Sehr groß“ für den Kopfbereich einer Ansicht.
+ *  Mit `dateien` (die gerade gezeigten Bilder, z. B. Ordner, Tag, Suche, Zeitleiste) kommt daneben „▶ Diashow“ dazu. */
+export function groessenSchalter(dateien) {
+  const gruppe = schalterGruppe();
+  if (!dateien?.some((d) => d.t === 'bild')) return gruppe;
+  const schau = document.createElement('button');
+  schau.type = 'button'; schau.className = 'knopf klein diashow-knopf';
+  schau.innerHTML = '▶<span class="diashow-text"> Diashow</span>';   // am Handy nur ▶ (Platz)
+  schau.title = 'Diashow mit den hier gezeigten Bildern (Videos werden übersprungen)';
+  schau.setAttribute('aria-label', 'Diashow mit den hier gezeigten Bildern');
+  schau.addEventListener('click', () => oeffneVollbild(dateien, 0, { diashow: true }));
+  const leiste = document.createElement('span');
+  leiste.className = 'anzeige-leiste';
+  leiste.append(gruppe, schau);
+  return leiste;
+}
+
+function schalterGruppe() {
   const jetzt = gespeichert();
   const gruppe = document.createElement('div');
   gruppe.className = 'groessen-schalter'; gruppe.setAttribute('role', 'group'); gruppe.setAttribute('aria-label', 'Bildgröße');

@@ -265,7 +265,7 @@ function daumenkino(k, id) {
   return { start, stopp };
 }
 
-// Serien im aktuell gezeigten Ordner (Ergebnis von „Ähnliche Serien finden“): id -> {nr, pos, n, beste, farbe}
+// Serien im aktuell gezeigten Ordner (Ergebnis von „Ähnliche Bilder finden“): id -> {nr, pos, n, beste, farbe}
 const serienMarken = new Map();
 let ordnerSerien = null;   // {pfad, serien}
 
@@ -595,8 +595,7 @@ function ordnerMenue(pfad, anzahl, dateien = []) {
   const bilder = dateien.filter((d) => d.t === 'bild').length;
   return el('details', { class: 'menue' }, el('summary', { class: 'knopf klein', text: 'Ordner …' }),
     el('div', { class: 'menue-liste' },
-      bilder ? knopf('▶ Diashow', () => oeffneVollbild(dateien, 0, { diashow: true })) : null,
-      bilder > 1 ? knopf('🔁 Ähnliche Serien finden', () => serienSuchen(pfad)) : null,
+      bilder > 1 ? knopf('🔁 Ähnliche Bilder finden', () => serienSuchen(pfad)) : null,
       knopf('⟳ Neu einlesen', neuEinlesen),
       darf ? knopf('＋ Neuer Unterordner', () => neuerOrdner(pfad)) : null,
       darf && pfad ? knopf('Umbenennen', () => ordnerUmbenennen(pfad)) : null,
@@ -745,7 +744,7 @@ async function zeigeAnDiesemTag() {
   const heute = new Date();
   setzePfad([{ name: 'Album', href: '#/ordner/' }, { name: 'An diesem Tag' }]);
   const liste = await holeJson('/api/andiesemtag');
-  inhalt.replaceChildren(titel(`An diesem Tag · ${heute.getDate()}. ${MONATE[heute.getMonth()]}`, liste.length, liste.length ? groessenSchalter() : null,
+  inhalt.replaceChildren(titel(`An diesem Tag · ${heute.getDate()}. ${MONATE[heute.getMonth()]}`, liste.length, liste.length ? groessenSchalter(liste) : null,
     liste.length ? auswaehlenKnopf() : null),
     liste.length ? raster(liste, { monatsKoepfe: true }) : el('p', { class: 'hinweis', text: 'Von diesem Kalendertag gibt es aus früheren Jahren keine Aufnahmen.' }));
 }
@@ -768,7 +767,7 @@ async function zeigeSuche(start) {
     if (r.ordner.length) teile.push(el('h2', { class: 'abschnitt', text: `Ordner (${zahl(r.ordner.length)})` }),
       el('div', { class: 'such-ordner' }, ...r.ordner.map((o) => el('a', { class: 'knopf klein', href: ordnerHref(o), text: '📁 ' + o }))));
     if (r.dateien.length) teile.push(el('div', { class: 'titelzeile' }, el('h2', { class: 'abschnitt', text: `Bilder und Videos (${zahl(r.dateien.length)}${r.mehr ? '+' : ''})` }),
-      el('span', { class: 'titel-knoepfe' }, groessenSchalter(), auswaehlenKnopf())), raster(r.dateien, { monatsKoepfe: true }));
+      el('span', { class: 'titel-knoepfe' }, groessenSchalter(r.dateien), auswaehlenKnopf())), raster(r.dateien, { monatsKoepfe: true }));
     if (r.mehr) teile.push(el('p', { class: 'hinweis klein', text: 'Es gibt noch mehr Treffer. Ein weiteres Wort grenzt die Suche ein.' }));
     if (!teile.length) teile.push(el('p', { class: 'hinweis', text: 'Nichts gefunden.' }));
     ergebnis.replaceChildren(...teile);
@@ -792,7 +791,7 @@ async function zeigeOrdner(pfad) {
     throw e;
   }
   if (pfad && !d.import) merkeOrdner(pfad);   // wird beim Import als Zielordner vorgeschlagen (der Import-Ordner selbst hat eine eigene Option)
-  const kinder = [titel(teile.at(-1) || 'Album', d.anzahl, d.dateien.length ? groessenSchalter() : null,
+  const kinder = [titel(teile.at(-1) || 'Album', d.anzahl, d.dateien.length ? groessenSchalter(d.dateien) : null,
     d.dateien.length ? auswaehlenKnopf() : null,
     !pfad && zustand.lokal ? el('a', { class: 'knopf klein', href: '#/sicherung', text: '💾 Sicherung', title: 'Album auf eine andere Platte sichern oder eine Sicherung zurückspielen' }) : null,
     !pfad && zustand.loeschenErlaubt ? el('a', { class: 'knopf klein', href: '#/papierkorb', title: 'Gelöschte Bilder ansehen und wiederherstellen',
@@ -1089,7 +1088,7 @@ async function zeigeTags(auswahlText) {
           knopf('Tag löschen', tagsLoeschen, true))));
     }
   }
-  inhalt.replaceChildren(titel(namen.join(' + '), dateien.length, dateien.length ? groessenSchalter() : null,
+  inhalt.replaceChildren(titel(namen.join(' + '), dateien.length, dateien.length ? groessenSchalter(dateien) : null,
     dateien.length ? auswaehlenKnopf() : null, verwalten),
     leiste,
     dateien.length ? raster(dateien) : el('p', { class: 'hinweis', text: sel.length > 1 ? 'Kein Bild hat alle gewählten Tags.' : 'Noch keine Bilder mit diesem Tag.' }));
@@ -1125,7 +1124,7 @@ async function zeigeZeit(jahr, monat) {
   if (monat) teile.push({ name: MONATE[monat - 1] });
   else teile[1] = { name: jahrName };
   setzePfad(teile);
-  inhalt.replaceChildren(titel(monat ? `${MONATE[monat - 1]} ${jahr}` : jahrName, dateien.length, dateien.length ? groessenSchalter() : null, auswaehlenKnopf()),
+  inhalt.replaceChildren(titel(monat ? `${MONATE[monat - 1]} ${jahr}` : jahrName, dateien.length, dateien.length ? groessenSchalter(dateien) : null, auswaehlenKnopf()),
     raster(dateien, { monatsKoepfe: !monat }));
 }
 

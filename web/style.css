@@ -389,13 +389,20 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .groessen-schalter .knopf + .knopf { border-left: 1px solid var(--linie); }
 .auswaehlen-knopf.aktiv { border-color: var(--akzent); color: var(--akzent); }
 .groessen-schalter .knopf[aria-pressed="true"] { background: var(--akzent); color: #1a1a1a; font-weight: 600; }
+/* Bildgröße und Diashow gehören zusammen: eine Leiste für „wie werden die gezeigten Bilder angesehen“ */
+.anzeige-leiste { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.diashow-knopf { border-color: var(--akzent); color: var(--akzent); }
 .kachel-gross .raster { --kachel: 220px; }
 .kachel-riesig .raster { --kachel: 340px; }
 .kachel-gross .gruppe-bilder { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); max-width: 760px; }
 .kachel-riesig .gruppe-bilder { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); max-width: none; }
 /* Handy: Normal 3, Groß 2, Sehr groß 1 Spalte; der Schalter bekommt eine eigene Zeile */
 @media (max-width: 420px) {
-  .titel-knoepfe .groessen-schalter, .import-wahl .groessen-schalter { order: -1; flex-basis: 100%; }
+  .titel-knoepfe > .groessen-schalter, .import-wahl .groessen-schalter, .titel-knoepfe > .anzeige-leiste { order: -1; flex-basis: 100%; }
+  .anzeige-leiste .groessen-schalter { flex: 1; }
+  .groessen-schalter .knopf { white-space: nowrap; }
+  .diashow-text { display: none; }
+  .diashow-knopf { padding: 0 14px; font-size: 1.05rem; }
   .groessen-schalter .knopf { flex: 1; padding: 0 6px; }
   .kachel-gross .raster, .kachel-gross .gruppe-bilder { grid-template-columns: repeat(2, 1fr); }
   .kachel-riesig .raster, .kachel-riesig .gruppe-bilder { grid-template-columns: 1fr; }

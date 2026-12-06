@@ -214,7 +214,7 @@ const warnen = (e) => { e.preventDefault(); e.returnValue = ''; };
 let iphoneUhr = null;
 let nachImportLoeschen = false;   // Kästchen „Nach dem Import auf dem iPhone löschen“
 const gewaehlt = new Set();   // bleibt beim Neuaufbau der Ansicht erhalten (z. B. während eines Abrufs)
-let serien = null;   // Ergebnis von „Ähnliche Serien finden“: [{ids, beste}], bleibt bis zum nächsten Suchen oder Ausblenden
+let serien = null;   // Ergebnis von „Ähnliche Bilder finden“: [{ids, beste}], bleibt bis zum nächsten Suchen oder Ausblenden
 export async function zeigeImport(inhalt, ctx) {
   const { setzePfad, setzeReiter, ordnerWaehlen, ordnerHref, aktualisiereZaehler } = ctx;
   setzeReiter(''); setzePfad([{ name: 'Import' }]);
@@ -490,7 +490,7 @@ export async function zeigeImport(inhalt, ctx) {
   });
 
   // Ähnliche Serien suchen (Vorschlag); „Doppler auswählen“ wählt je Serie alle außer dem schärfsten aus
-  const serienKnopf = el('button', { class: 'knopf klein', type: 'button', text: serien ? '🔁 Serien neu suchen' : '🔁 Ähnliche Serien finden',
+  const serienKnopf = el('button', { class: 'knopf klein', type: 'button', text: serien ? '🔁 Ähnliche Bilder neu suchen' : '🔁 Ähnliche Bilder finden',
     title: 'Optisch fast gleiche Bilder, die kurz nacheinander aufgenommen wurden', onclick: async () => {
       serienKnopf.disabled = true; serienKnopf.textContent = 'Wird gesucht …';
       try { serien = (await holeJson('/api/eingang/serien')).serien; }

@@ -103,7 +103,7 @@ export async function zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson,
     catch (e) { unten.replaceChildren(el('p', { class: 'hinweis', text: e.message })); return; }
     dateien.sort((a, b) => (b.d || '').localeCompare(a.d || ''));
     unten.replaceChildren(el('div', { class: 'titelzeile' }, el('h2', { text: 'An dieser Stelle' }),
-      el('span', { class: 'zahl', text: anzahlText(dateien.length) }), el('span', { class: 'titel-knoepfe' }, groessenSchalter(), auswaehlenKnopf())),
+      el('span', { class: 'zahl', text: anzahlText(dateien.length) }), el('span', { class: 'titel-knoepfe' }, groessenSchalter(dateien), auswaehlenKnopf())),
       raster(dateien, { monatsKoepfe: true }));
     unten.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
