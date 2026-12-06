@@ -174,14 +174,17 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
     planBox.replaceChildren(el('ul', { class: 'sich-liste' }, ...zeilen.map((t) => el('li', { text: t }))), platz,
       el('p', { class: 'klein gedimmt', text: `Ziel: ${p.ziel_album}` }));
     const nichtsZuTun = modus !== 'neu' && p.vorhanden && !p.kopieren && !p.verschieben && !p.entfernen;
-    startKnopf.disabled = !p.reicht || d.stand.laeuft;
+    const allesAktuell = nichtsZuTun && p.daten_aktuell;   // Dateien, Tags und Favoriten schon gesichert
+    startKnopf.disabled = !p.reicht || d.stand.laeuft || allesAktuell;
     const lwName = p.laufwerk ? `${p.laufwerk.lw}${p.laufwerk.name ? ' „' + p.laufwerk.name + '“' : ''}` : wurzel;
     const lwKurz = p.laufwerk ? p.laufwerk.lw : wurzel;
-    startKnopf.textContent = nichtsZuTun ? `💾 Sicherung auf ${lwKurz} abschließen` : modus === 'neu' ? `💾 Komplett neu auf ${lwKurz} sichern` : `💾 Sicherung auf ${lwKurz} starten`;
+    startKnopf.textContent = allesAktuell ? `✓ Sicherung auf ${lwKurz} ist aktuell` : nichtsZuTun ? `💾 Tags und Favoriten auf ${lwKurz} sichern` : modus === 'neu' ? `💾 Komplett neu auf ${lwKurz} sichern` : `💾 Sicherung auf ${lwKurz} starten`;
     const modusName = { aktualisieren: 'Aktualisieren', abgleichen: 'Genau abgleichen', neu: 'Komplett neu sichern' }[modus];
     startText.textContent = d.stand.laeuft ? LAEUFT_TEXT
       : !p.reicht ? 'Nicht genug Platz auf dieser Platte – siehe oben.'
-      : nichtsZuTun ? 'Alle Dateien sind schon gesichert. Ein Klick sichert noch Tags und Favoriten und schließt die Sicherung ab.'
+      : allesAktuell ? `Nichts zu tun: Alle Dateien, Tags und Favoriten sind auf ${lwName} auf dem neuesten Stand.`
+      : nichtsZuTun && p.daten_stand_bekannt ? 'Alle Dateien sind schon gesichert. Seit der letzten Sicherung wurden aber Tags oder Favoriten geändert – ein Klick sichert sie.'
+      : nichtsZuTun ? 'Alle Dateien sind schon gesichert. Ob auch Tags und Favoriten aktuell sind, kann Bildband bei dieser Sicherung noch nicht erkennen. Nach einem Klick hier merkt es sich den Stand und zeigt künftig „ist aktuell“ an.'
       : `Hier klicken, um mit „${modusName}“ auf ${lwName} zu sichern.`;
     startKnopf.onclick = async () => {
       if (modus === 'neu' && p.vorhanden && !confirm(`Die vorhandene Sicherung in „${p.ziel}“ wird gelöscht und alles neu kopiert (${gb(p.kopieren_bytes)}).\n\nBis das fertig ist, gibt es auf dieser Platte keine gültige Sicherung. Fortfahren?`)) return;
@@ -322,6 +325,14 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
     const zahlen = [`${zahl(v.dateien)} Dateien ${v.art === 'zurueck' ? 'zurückkopiert' : 'kopiert'} (${gb(v.bytes)})`];
     if (v.verschoben) zahlen.push(`${zahl(v.verschoben)} verschoben`);
     if (v.entfernt) zahlen.push(`${zahl(v.entfernt)} ${v.modus === 'aktualisieren' ? 'nach „_Entfernt“' : 'gelöscht'}`);
+    const weg = el('button', { type: 'button', class: 'verlauf-weg', text: '🗑', title: 'Diesen Eintrag löschen', 'aria-label': `Eintrag „${titel}“ vom ${datum(v.start)} löschen`,
+      onclick: async () => {
+        if (!confirm(`Diesen Eintrag aus dem Verlauf löschen?\n\n${titel}\n${datum(v.start)}\n\nAn Album und Sicherung ändert sich dadurch nichts.`)) return;
+        weg.disabled = true;
+        try { verlauf = (await postJson('/api/sicherung/verlauf_loeschen', { id: v.id })).verlauf || []; }
+        catch (e) { alert(e.message); weg.disabled = false; return; }
+        zeichneVerlauf();
+      } });
     return el('li', { class: v.ausgang },
       el('span', { class: 'zeichen ' + farbe, text: zeichen, 'aria-hidden': 'true' }),
       el('span', { class: 'text' },
@@ -331,18 +342,29 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
         v.meldung ? el('span', { class: 'klein gedimmt', text: v.meldung }) : null,
         v.beispiele?.length ? el('details', { class: 'klein' }, el('summary', { text: 'Betroffene Dateien' }),
           el('ul', { class: 'klein' }, ...v.beispiele.map((f) => el('li', { text: f })),
-            v.fehler > v.beispiele.length ? el('li', { text: `… und ${zahl(v.fehler - v.beispiele.length)} weitere` }) : null)) : null));
+            v.fehler > v.beispiele.length ? el('li', { text: `… und ${zahl(v.fehler - v.beispiele.length)} weitere` }) : null)) : null),
+      weg);
   };
-  const verlauf = d.verlauf || [];
+  let verlauf = d.verlauf || [];
+  let alleZeigen = false;
   const ZEIGEN = 10;
-  const verlaufListe = el('ul', { class: 'sich-verlauf', 'aria-label': 'Verlauf der Sicherungen' }, ...verlauf.slice(0, ZEIGEN).map(verlaufZeile));
-  const alleKnopf = verlauf.length > ZEIGEN ? el('button', { type: 'button', class: 'knopf klein', text: `Alle ${zahl(verlauf.length)} Einträge anzeigen`,
-    onclick: () => { verlaufListe.replaceChildren(...verlauf.map(verlaufZeile)); alleKnopf.remove(); } }) : null;
+  const verlaufInhalt = el('div');
+  const zeichneVerlauf = () => {
+    if (!verlauf.length) {
+      verlaufInhalt.replaceChildren(el('p', { class: 'hinweis klein', text: 'Noch keine Einträge. Ab jetzt wird jede Sicherung und jedes Zurückspielen hier festgehalten.' }));
+      return;
+    }
+    const zeigen = alleZeigen ? verlauf : verlauf.slice(0, ZEIGEN);
+    const liste = el('ul', { class: 'sich-verlauf', 'aria-label': 'Verlauf der Sicherungen' }, ...zeigen.map(verlaufZeile));
+    const alleKnopf = verlauf.length > zeigen.length ? el('p', {}, el('button', { type: 'button', class: 'knopf klein', text: `Alle ${zahl(verlauf.length)} Einträge anzeigen`,
+      onclick: () => { alleZeigen = true; zeichneVerlauf(); } })) : null;
+    verlaufInhalt.replaceChildren(liste, ...(alleKnopf ? [alleKnopf] : []));
+  };
+  zeichneVerlauf();
   const verlaufTeil = el('section', { class: 'sich-abschnitt' },
     el('h2', { text: '3. Verlauf' }),
-    el('p', { class: 'hinweis klein', text: 'Was wann gesichert, abgeglichen oder zurückgespielt wurde – das Neueste zuerst.' }),
-    verlauf.length ? verlaufListe : el('p', { class: 'hinweis klein', text: 'Noch keine Einträge. Ab jetzt wird jede Sicherung und jedes Zurückspielen hier festgehalten.' }),
-    alleKnopf ? el('p', {}, alleKnopf) : null);
+    el('p', { class: 'hinweis klein', text: 'Was wann gesichert, abgeglichen oder zurückgespielt wurde – das Neueste zuerst. Mit 🗑 lässt sich ein Eintrag löschen; an Album und Sicherung ändert das nichts.' }),
+    verlaufInhalt);
 
   inhalt.replaceChildren(...kopf.filter(Boolean), fortschritt, sichern, zurueck, verlaufTeil);
   planHolen();

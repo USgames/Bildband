@@ -497,6 +497,11 @@ body.import-offen .kachel .haken { display: grid; }
 .sich-verlauf .zeichen { flex: none; width: 1.4em; text-align: center; font-weight: 700; }
 .sich-verlauf .text { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .sich-verlauf .klein { font-size: .88rem; color: var(--text2); }
+.sich-verlauf .text { flex: 1; }
+.verlauf-weg { flex: none; width: 44px; height: 44px; margin: -6px -6px -6px 0; border: 1px solid transparent; border-radius: 10px;
+  background: none; color: var(--text2); font-size: 1.15rem; cursor: pointer; }
+.verlauf-weg:hover, .verlauf-weg:focus-visible { border-color: #a0453d; background: #3a1f1c; color: #ffb4ab; }
+.verlauf-weg:disabled { opacity: .4; cursor: default; }
 .sich-feld { width: 100%; max-width: 520px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linie);
   background: var(--flaeche); color: var(--text); font: inherit; }
 .sich-kasten { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }

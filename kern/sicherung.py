@@ -143,7 +143,7 @@ def sicherung_info(wurzel):
             n, g = con.execute('SELECT COUNT(*), COALESCE(SUM(groesse), 0) FROM dateien').fetchone()
         finally: con.close()
         return {'ordner': _ziel(wurzel), 'zuletzt': i.get('zuletzt'), 'vollstaendig': i.get('vollstaendig') == '1',
-                'quelle': i.get('quelle'), 'anzahl': n, 'bytes': g}
+                'quelle': i.get('quelle'), 'anzahl': n, 'bytes': g, 'daten_stand': i.get('daten_stand')}
     except (sqlite3.Error, OSError):
         return {'ordner': _ziel(wurzel), 'zuletzt': None, 'vollstaendig': False, 'quelle': None, 'anzahl': 0, 'bytes': 0, 'defekt': True}
 
@@ -207,6 +207,11 @@ def _plan(album, wurzel, modus):
             'andere_quelle': bool(info and info.get('quelle') and os.path.normcase(info['quelle']) != os.path.normcase(album)),
             'quelle_alt': info.get('quelle') if info else None,
             'entfernt_bytes': _ordner_groesse(os.path.join(ziel, ENTFERNT)) if vorhanden and modus != 'neu' else 0,
+            # Tags und Favoriten seit der letzten Sicherung auf dieser Platte unverändert?
+            'daten_aktuell': bool(info and info.get('vollstaendig') and info.get('daten_stand')
+                                  and info['daten_stand'] == _daten_fingerabdruck()),
+            # False: Sicherung stammt von einer älteren Bildband-Version, die sich den Stand noch nicht gemerkt hat
+            'daten_stand_bekannt': bool(info and info.get('daten_stand')),
             '_listen': (kopieren, verschieben, weg, alt)}
 
 def planen(album, wurzel, modus):
@@ -226,19 +231,32 @@ def _verlauf_merken(ausgang, **mehr):
     """Hält einen fertigen Vorgang (Sichern/Zurückspielen) dauerhaft im Verlauf fest, das Neueste zuerst.
     ausgang: 'ok', 'probleme' (fertig, aber einzelne Dateien fehlerhaft), 'abgebrochen' oder 'fehler'."""
     try:
-        eintrag = {'start': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(zustand['start'] or time.time())),
+        eintrag = {'id': f'{time.time():.6f}', 'start': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(zustand['start'] or time.time())),
                    'ende': time.strftime('%Y-%m-%d %H:%M:%S'), 'dauer': round(time.time() - (zustand['start'] or time.time())),
                    'art': zustand['art'], 'modus': zustand['modus'], 'ausgang': ausgang, 'meldung': zustand['ergebnis'] or '',
                    'dateien': zustand['dateien_fertig'], 'bytes': zustand['bytes_fertig'], 'fehler': zustand['fehler_anzahl'],
                    'beispiele': zustand['fehler'][:5]}
         eintrag.update(mehr)
-        alt = db.einstellungen().get('sicherung_verlauf') or []
-        db.einstellung_speichern(sicherung_verlauf=([eintrag] + alt)[:VERLAUF_MAX])
+        with _lock:
+            alt = db.einstellungen().get('sicherung_verlauf') or []
+            db.einstellung_speichern(sicherung_verlauf=([eintrag] + alt)[:VERLAUF_MAX])
     except Exception as e:                       # der Verlauf darf die Sicherung nie stören
         print('Sicherungsverlauf:', repr(e), flush=True)
 
+def _verlauf_id(v):
+    return v.get('id') or f"{v.get('start')}|{v.get('ende')}|{v.get('art')}"
+
 def verlauf():
-    return db.einstellungen().get('sicherung_verlauf') or []
+    return [dict(v, id=_verlauf_id(v)) for v in (db.einstellungen().get('sicherung_verlauf') or [])]
+
+def verlauf_loeschen(eintrag_id):
+    """Einen Eintrag aus dem Verlauf entfernen (nur die Meldung – an Album und Sicherung ändert sich nichts)."""
+    with _lock:
+        alt = db.einstellungen().get('sicherung_verlauf') or []
+        neu = [v for v in alt if _verlauf_id(v) != eintrag_id]
+        if len(neu) == len(alt): raise SicherungFehler('Dieser Eintrag ist nicht (mehr) im Verlauf.')
+        db.einstellung_speichern(sicherung_verlauf=neu)
+    return verlauf()
 
 def _lw_text(l):
     return f"{l['lw']} „{l['name'] or l['geraet']}“" if (l.get('name') or l.get('geraet')) else l['lw']
@@ -397,12 +415,14 @@ def _sichern(album, wurzel, p):
         man.commit()
         # 4. Datenbank (Tags, Favoriten, Index) und Einstellungen mitsichern
         zustand.update(schritt='Tags, Favoriten und Index sichern', aktuell='')
+        daten_stand = _daten_fingerabdruck()      # vor dem Kopieren: was danach geändert wird, gilt als ungesichert
         _daten_sichern(ziel)
         n, g = man.execute('SELECT COUNT(*), COALESCE(SUM(groesse), 0) FROM dateien').fetchone()
         jetzt = time.strftime('%Y-%m-%d %H:%M:%S')
         with man:
             man.execute("INSERT OR REPLACE INTO info VALUES('zuletzt', ?)", (jetzt,))
             man.execute("INSERT OR REPLACE INTO info VALUES('vollstaendig', ?)", ('1' if not zustand['fehler_anzahl'] else '0',))
+            man.execute("INSERT OR REPLACE INTO info VALUES('daten_stand', ?)", (daten_stand,))
         l = p['laufwerk']
         db.einstellung_speichern(sicherung_zuletzt={'datum': jetzt, 'laufwerk': l['lw'], 'name': l['name'] or l['geraet'],
                                                      'anzahl': n, 'bytes': g, 'fehler': zustand['fehler_anzahl']})
@@ -425,6 +445,21 @@ def _sichern(album, wurzel, p):
         _verlauf_merken(ausgang, laufwerk=_lw_text(p['laufwerk']), ziel=ziel,
                         verschoben=len(verschieben), entfernt=len(weg))
         zustand.update(laeuft=False, ende=time.time(), schritt='Fertig', aktuell='')
+
+def _daten_fingerabdruck():
+    """Prüfsumme über Tags, Favoriten und abgeschaltete Ordner-Tags. Gleich wie bei der letzten Sicherung =
+    diese Daten sind dort schon aktuell gesichert."""
+    h = hashlib.sha256()
+    con = db.verbinden()
+    try:
+        for sql in ('SELECT id, name, COALESCE(farbe, \'\') FROM tags ORDER BY id',
+                    'SELECT hash, tag_id FROM datei_tags ORDER BY hash, tag_id',
+                    'SELECT hash FROM favoriten ORDER BY hash',
+                    'SELECT name FROM ordner_tag_aus ORDER BY name'):
+            h.update(sql.encode())
+            for zeile in con.execute(sql): h.update(('\x1f'.join(map(str, zeile)) + '\x1e').encode('utf-8'))
+    finally: con.close()
+    return h.hexdigest()
 
 def _daten_sichern(ziel):
     d = os.path.join(ziel, DATEN_UNTER)

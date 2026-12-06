@@ -270,6 +270,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 if was == 'starten': return self._json(sicherung.starten(self.album, daten.get('wurzel'), daten.get('modus', 'aktualisieren')))
                 if was == 'abbrechen': sicherung.abbrechen(); return self._json({'ok': True})
+                if was == 'verlauf_loeschen': return self._json({'verlauf': sicherung.verlauf_loeschen(str(daten.get('id') or ''))})
                 if was == 'zurueckspielen':
                     if not self.loeschen_erlaubt: return self._fehler(403, 'Änderungen am Album sind abgeschaltet (--ohne-loeschen).')
                     def neues_album(pfad):

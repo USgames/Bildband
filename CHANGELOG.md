@@ -6,10 +6,15 @@ Hier steht, was sich an Bildband geändert hat, das Neueste zuerst.
 
 ## 6. Dezember 2026
 
+- **Behoben:** Nach einer Sicherung bot die Sicherungsseite weiter „Ein Klick sichert noch Tags und Favoriten“ an, obwohl schon alles gesichert war. Jetzt erkennt Bildband, ob Tags und Favoriten seit der letzten Sicherung auf dieser Platte geändert wurden.
+  - Ist alles aktuell, zeigt der Knopf „✓ Sicherung auf G: ist aktuell“ und es gibt nichts zu tun.
+  - Wurden nur Tags oder Favoriten geändert, heißt der Knopf „💾 Tags und Favoriten auf G: sichern“.
+  - Bei einer Sicherung aus einer älteren Bildband-Version sagt die Seite offen, dass sie das noch nicht erkennen kann. Nach einem Klick zeigt sie künftig „ist aktuell“.
 - **Neu:** Die Sicherungsseite hat einen **Verlauf**. Er zeigt, was wann durchgeführt wurde: Sicherung aktualisiert, genau abgeglichen, komplett neu gesichert oder zurückgespielt.
   - Bei jedem Eintrag steht, ob es **erfolgreich**, **mit Problemen**, **abgebrochen** oder **fehlgeschlagen** war.
   - Dazu gibt es Datum, Dauer und Platte sowie die Zahl der kopierten, verschobenen und entfernten Dateien. Bei Problemen werden die betroffenen Dateien angezeigt.
   - Die letzten 10 Einträge sind sofort sichtbar, ältere über „Alle Einträge anzeigen“.
+  - Jeder Eintrag lässt sich über das Papierkorb-Symbol 🗑 löschen (mit Rückfrage). An Album und Sicherung ändert das nichts.
 - **Verbessert:** Auf der Sicherungsseite ist klarer, welcher Knopf was startet.
   - „Sichern“ und „Zurückspielen“ stehen in getrennten, farbig umrandeten Bereichen (gelb und blau).
   - Die Knöpfe sagen genau, was passiert, z. B. „💾 Sicherung auf G: starten“ oder „⏪ 3 Dateien von G: ins Album zurückspielen“.
