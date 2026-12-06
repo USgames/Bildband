@@ -148,6 +148,33 @@ def ist_bezeichner(n):
     return (bool(n) and not _DATUM.match(n) and not n.isdigit() and any(c.isalpha() for c in n) and len(n) <= 60
             and not re.fullmatch(r'(?i)ohne[ _-]*datum', n))   # Platzhalter für fehlendes Datum ist kein Begriff
 
+def _namen(ordner):
+    """Sprechende Ordnernamen eines Pfads (ohne Jahr/Monat/Datum), in Kleinschreibung → Anzeige."""
+    erg = {}
+    for teil in (ordner or '').split('\\'):
+        teil = ' '.join(unicodedata.normalize('NFC', teil).split())
+        if ist_bezeichner(teil): erg.setdefault(teil.lower(), teil)
+    return erg
+
+def ordner_wechsel(con, h, alt_ordner, neu_ordner):
+    """Datei (Inhalt h) wurde von alt_ordner nach neu_ordner verschoben: Tags mit dem Namen eines verlassenen Ordners
+    entfernen – auch von Hand vergebene – und die Namen des neuen Ordners sofort als Ordner-Tag eintragen.
+    Vom Nutzer gelöschte Ordner-Tags (ordner_tag_aus) werden nicht wieder angelegt. Aufruf innerhalb einer Transaktion."""
+    if not h: return
+    alt, neu = _namen(alt_ordner), _namen(neu_ordner)
+    if not alt and not neu: return
+    # Klein schreiben in Python (SQLite-lower() kennt keine Umlaute)
+    ids = {unicodedata.normalize('NFC', ' '.join(r[1].split())).lower(): r[0] for r in con.execute('SELECT id, name FROM tags')}
+    for k in alt:
+        if k not in neu and k in ids:
+            con.execute('DELETE FROM datei_tags WHERE hash=? AND tag_id=?', (h, ids[k]))
+    gesperrt = {r[0] for r in con.execute('SELECT name FROM ordner_tag_aus')}
+    for klein, name in neu.items():
+        if klein in gesperrt: continue
+        if klein not in ids:
+            ids[klein] = con.execute('INSERT INTO tags(name, farbe, auto) VALUES(?,?,1)', (name, FARBEN[len(ids) % len(FARBEN)])).lastrowid
+        con.execute("INSERT OR IGNORE INTO datei_tags(hash, tag_id, quelle) VALUES(?,?,'ordner')", (h, ids[klein]))
+
 # ---------- Ordnernamen als echte Tags ----------
 # Jede Datei bekommt die sprechenden Namen aller Ordner ihres Pfads als Tag (Fahrzeuge\Autos\Alfa Spider → 3 Tags).
 # Diese Zuordnungen sind als quelle='ordner' markiert und folgen dem Ordner: wird eine Datei verschoben, wechseln sie mit.

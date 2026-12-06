@@ -1,7 +1,7 @@
 """Ordner im Album anlegen, umbenennen/verschieben und (in den Papierkorb) löschen.
 Nur auf ausdrücklichen Klick des Nutzers; überschrieben wird nie etwas, endgültig gelöscht auch nicht."""
 import os, re, json, time
-from . import db, vorschau
+from . import db, vorschau, tags
 from .papierkorb import ORDNER as PAPIERKORB, _im_album, _freier_name, leere_ordner_entfernen
 
 VERBOTEN = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -71,6 +71,7 @@ def verschieben(con, album, alt, ziel_eltern, neuer_name=None):
         for d in dateien:
             con.execute('UPDATE dateien SET rel=?, ordner=? WHERE id=?',
                         (_umschreiben(d['rel'], alt, neu), _umschreiben(d['ordner'], alt, neu), d['id']))
+            tags.ordner_wechsel(con, d['hash'], d['ordner'], _umschreiben(d['ordner'], alt, neu))
         for v in verz:
             con.execute('UPDATE OR IGNORE verzeichnisse SET rel=? WHERE rel=?', (_umschreiben(v, alt, neu), v))
         con.execute('INSERT OR IGNORE INTO verzeichnisse VALUES(?)', (neu,))
@@ -84,7 +85,7 @@ def dateien_verschieben(con, album, ids, ziel):
     if not os.path.isdir(_im_album(album, ziel) if ziel else album): raise OrdnerFehler('Der Zielordner existiert nicht.')
     erg = {'ok': 0, 'fehler': []}; quellordner = set()
     for did in ids:
-        r = con.execute('SELECT id, rel, ordner, name FROM dateien WHERE id=?', (int(did),)).fetchone()
+        r = con.execute('SELECT id, rel, ordner, name, hash FROM dateien WHERE id=?', (int(did),)).fetchone()
         if not r: continue
         if r['ordner'] == ziel: continue
         try:
@@ -97,6 +98,7 @@ def dateien_verschieben(con, album, ids, ziel):
         rel = os.path.relpath(neu, album)
         with con:
             con.execute('UPDATE dateien SET rel=?, ordner=?, name=? WHERE id=?', (rel, ziel, os.path.basename(rel), r['id']))
+            tags.ordner_wechsel(con, r['hash'], r['ordner'], ziel)   # Tag des alten Ordners weg, Tag des neuen Ordners dazu
             db.geaendert(con)
         erg['ok'] += 1; quellordner.add(r['ordner'])
     erg['entfernt'] = leere_ordner_entfernen(con, album, quellordner)   # leer gewordene Ordner (nie das Ziel – das ist ja nicht leer)

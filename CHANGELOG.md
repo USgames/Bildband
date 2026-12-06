@@ -4,6 +4,14 @@ Hier steht, was sich an Bildband geändert hat, das Neueste zuerst.
 
 **Neu** steht für neue Funktionen, **Verbessert** für Änderungen an vorhandenen Funktionen, **Behoben** für Fehlerkorrekturen.
 
+## 6. Dezember 2026
+
+- **Verbessert:** Ordnernamen als Tags wechseln beim Verschieben jetzt sofort und vollständig.
+  - Ein Bild verliert den Tag des alten Ordners, auch wenn du ihn von Hand oder beim Import vergeben hattest.
+  - Es bekommt gleich den Namen des neuen Ordners als Tag.
+  - Ordner, die nur ein Jahr, einen Monat oder ein Datum als Namen tragen, ergeben keinen Tag.
+  - Das gilt für einzelne Bilder (Auswahl und Vollbild) und für verschobene oder umbenannte Ordner.
+
 ## 5. Dezember 2026
 
 ### Import und Smartphone
