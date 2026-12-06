@@ -30,7 +30,7 @@ class SicherungFehler(Exception):
 class _Abbruch(Exception):
     pass
 
-zustand = {'laeuft': False, 'art': None, 'schritt': '', 'ziel': None, 'dateien_fertig': 0, 'dateien_gesamt': 0,
+zustand = {'laeuft': False, 'art': None, 'schritt': '', 'ziel': None, 'wurzel': None, 'modus': None, 'dateien_fertig': 0, 'dateien_gesamt': 0,
            'bytes_fertig': 0, 'bytes_gesamt': 0, 'aktuell': '', 'start': None, 'ende': None,
            'fehler': [], 'fehler_anzahl': 0, 'warnungen': [], 'ergebnis': None, 'ok': None, 'abbrechen': False}
 _lock = threading.Lock()
@@ -201,10 +201,10 @@ def planen(album, wurzel, modus):
     p = _plan(album, wurzel, modus); p.pop('_listen'); return p
 
 # ---------- gemeinsame Helfer ----------
-def _start(art, ziel, dateien, bytes_):
+def _start(art, ziel, dateien, bytes_, wurzel=None, modus=None):
     with _lock:
         if zustand['laeuft']: raise SicherungFehler('Es läuft schon eine Sicherung oder ein Zurückspielen.')
-        zustand.update(laeuft=True, art=art, schritt='Vorbereiten', ziel=ziel, dateien_fertig=0, dateien_gesamt=dateien,
+        zustand.update(laeuft=True, art=art, schritt='Vorbereiten', ziel=ziel, wurzel=wurzel, modus=modus, dateien_fertig=0, dateien_gesamt=dateien,
                        bytes_fertig=0, bytes_gesamt=bytes_, aktuell='', start=time.time(), ende=None, fehler=[],
                        fehler_anzahl=0, warnungen=[], ergebnis=None, ok=None, abbrechen=False)
 
@@ -283,7 +283,7 @@ def starten(album, wurzel, modus):
     p = _plan(album, wurzel, modus)
     if not p['reicht']:
         raise SicherungFehler(f"Auf dem Ziel ist nicht genug Platz: nötig {_gb(p['benoetigt'])}, verfügbar {_gb(p['verfuegbar'])}.")
-    _start('sichern', p['ziel'], p['kopieren'], p['kopieren_bytes'])
+    _start('sichern', p['ziel'], p['kopieren'], p['kopieren_bytes'], wurzel=wurzel, modus=modus)
     threading.Thread(target=_sichern, args=(album, wurzel, p), daemon=True).start()
     return {k: v for k, v in p.items() if k != '_listen'}
 
@@ -447,7 +447,7 @@ def zurueck_starten(album, wurzel, ziel_album, tags=True, als_album=False, nach_
     p = _zurueck_plan(album, wurzel, ziel_album)
     if not p['reicht']:
         raise SicherungFehler(f"Am Ziel ist nicht genug Platz: nötig {_gb(p['benoetigt'])}, frei {_gb(p['frei'])}.")
-    _start('zurueck', p['ziel_album'], p['fehlt'], p['fehlt_bytes'])
+    _start('zurueck', p['ziel_album'], p['fehlt'], p['fehlt_bytes'], wurzel=wurzel)
     threading.Thread(target=_zurueck, args=(album, p, tags, als_album, nach_album), daemon=True).start()
     return {k: v for k, v in p.items() if k != '_fehlt'}
 

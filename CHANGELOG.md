@@ -6,6 +6,7 @@ Hier steht, was sich an Bildband geändert hat, das Neueste zuerst.
 
 ## 6. Dezember 2026
 
+- **Verbessert:** Öffnest du die Seite **Sicherung** erneut, während eine Sicherung läuft (z. B. nach versehentlichem Schließen des Fensters), sind Ziel-Platte und Art der Sicherung so gewählt wie beim Start. Beim Zurückspielen gilt das für die Quell-Platte und das Ziel.
 - **Neu:** Der Knopf **„🧹 Import zurücksetzen …“** auf der Import-Seite räumt Bildbands Arbeitsreste im Ordner `daten` auf.
   - Er entfernt halbe Übertragungen, Zwischenkopien vom Smartphone, verwaiste Vorschaubilder und alte Fehlermeldungen.
   - Auf Wunsch vergisst er auch die Liste der Fotos, die Bildband noch auf dem Smartphone löschen würde.

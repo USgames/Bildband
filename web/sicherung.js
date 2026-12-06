@@ -107,9 +107,13 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
   if (d.stand.laeuft) verfolgen();
 
   // ---------- Sichern ----------
-  let wurzel = null, modus = 'aktualisieren';
+  // Läuft gerade etwas (Seite war zu oder neu geladen)? Dann die damals gewählten Optionen wieder anzeigen.
+  const st = d.stand;
+  const gleicheWurzel = (l) => st.wurzel && l.wurzel.toLowerCase() === st.wurzel.toLowerCase();
+  const laufendSichern = st.laeuft && st.art === 'sichern';
+  let wurzel = null, modus = laufendSichern && st.modus ? st.modus : 'aktualisieren';
   const geeignet = d.laufwerke.filter((l) => !l.gesperrt);
-  const vorgabe = (z && geeignet.find((l) => l.lw === z.laufwerk)) || geeignet.find((l) => l.sicherung) || geeignet.find((l) => l.art === 'usb') || null;
+  const vorgabe = (laufendSichern && d.laufwerke.find(gleicheWurzel)) || (z && geeignet.find((l) => l.lw === z.laufwerk)) || geeignet.find((l) => l.sicherung) || geeignet.find((l) => l.art === 'usb') || null;
   const planBox = el('div', { class: 'sich-plan' });
   const startKnopf = el('button', { type: 'button', class: 'knopf', text: 'Sicherung starten', disabled: true });
   const zielHinweis = el('p', { class: 'sich-box klein' });
@@ -213,8 +217,9 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
 
   // ---------- Zurückspielen ----------
   const mitSicherung = d.laufwerke.filter((l) => l.sicherung);
-  let quelle = mitSicherung.length === 1 ? mitSicherung[0].wurzel : (vorgabe?.sicherung ? vorgabe.wurzel : null);
-  const zielFeld = el('input', { type: 'text', class: 'sich-feld', value: d.album.pfad, spellcheck: 'false', 'aria-label': 'Wohin zurückspielen' });
+  const laufendQuelle = st.laeuft && st.art === 'zurueck' ? mitSicherung.find(gleicheWurzel) : null;
+  let quelle = laufendQuelle ? laufendQuelle.wurzel : mitSicherung.length === 1 ? mitSicherung[0].wurzel : (vorgabe?.sicherung ? vorgabe.wurzel : null);
+  const zielFeld = el('input', { type: 'text', class: 'sich-feld', value: laufendQuelle && st.ziel ? st.ziel : d.album.pfad, spellcheck: 'false', 'aria-label': 'Wohin zurückspielen' });
   const tagsKasten = el('input', { type: 'checkbox', checked: true });
   const alsAlbumKasten = el('input', { type: 'checkbox' });
   const alsAlbumZeile = el('label', { class: 'sich-kasten', hidden: true }, alsAlbumKasten, ' Diesen Ordner künftig als Album verwenden (z. B. neue Platte)');
