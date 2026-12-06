@@ -6,6 +6,14 @@ Hier steht, was sich an Bildband geändert hat, das Neueste zuerst.
 
 ## 6. Dezember 2026
 
+- **Neu:** Die Sicherungsseite hat einen **Verlauf**. Er zeigt, was wann durchgeführt wurde: Sicherung aktualisiert, genau abgeglichen, komplett neu gesichert oder zurückgespielt.
+  - Bei jedem Eintrag steht, ob es **erfolgreich**, **mit Problemen**, **abgebrochen** oder **fehlgeschlagen** war.
+  - Dazu gibt es Datum, Dauer und Platte sowie die Zahl der kopierten, verschobenen und entfernten Dateien. Bei Problemen werden die betroffenen Dateien angezeigt.
+  - Die letzten 10 Einträge sind sofort sichtbar, ältere über „Alle Einträge anzeigen“.
+- **Verbessert:** Auf der Sicherungsseite ist klarer, welcher Knopf was startet.
+  - „Sichern“ und „Zurückspielen“ stehen in getrennten, farbig umrandeten Bereichen (gelb und blau).
+  - Die Knöpfe sagen genau, was passiert, z. B. „💾 Sicherung auf G: starten“ oder „⏪ 3 Dateien von G: ins Album zurückspielen“.
+  - Neben jedem Knopf steht, was ein Klick bewirkt oder warum der Knopf gerade nicht geht.
 - **Verbessert:** Sicherung und Zurückspielen laufen sicher bis zum Ende.
   - Bildband beendet sich währenddessen nie wegen Untätigkeit. Die Wartezeit bis zum automatischen Beenden beginnt erst, wenn die Sicherung fertig ist – so lässt sich das Ergebnis danach noch ansehen.
   - Windows geht währenddessen nicht von selbst in den Energiesparmodus. Der Bildschirm darf trotzdem ausgehen.

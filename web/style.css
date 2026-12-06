@@ -475,6 +475,28 @@ body.import-offen .kachel .haken { display: grid; }
 .sich-plan { margin: 12px 0 4px; }
 .sich-liste { margin: 0 0 8px; padding-left: 20px; }
 .sich-liste li { margin: 3px 0; }
+/* Knöpfe der Sicherungsseite: linksbündig unter dem, worauf sie sich beziehen; der Hauptschritt deutlich hervorgehoben */
+.sich-abschnitt .knopf { margin: 0; }
+.sich-aktion { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 4px; padding: 12px 14px;
+  border: 1px dashed var(--linie); border-radius: var(--radius); }
+.sich-aktion .knopf.haupt { min-height: 48px; padding: 0 24px; font-size: 1rem; }
+.sich-aktion .knopf.haupt:disabled { background: var(--flaeche2); color: var(--text2); border-color: var(--linie); opacity: 1; }
+.sich-aktion-text { font-size: .88rem; color: var(--text2); flex: 1 1 220px; }
+/* „Sichern“ und „Zurückspielen“ klar getrennt: eigener Rahmen, eigene Farbe, auch für den Hauptknopf */
+.sich-teil { padding: 14px 16px 16px; border: 1px solid var(--linie); border-left: 5px solid var(--akzent); border-radius: var(--radius); }
+.sich-teil h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.sich-teil h2 .unter { font-size: .9rem; font-weight: 400; color: var(--text2); }
+.sich-teil.zurueck-teil { border-left-color: #6aa8e8; }
+.zurueck-teil .knopf.haupt { background: #6aa8e8; border-color: #6aa8e8; color: #111; }
+.zurueck-teil .sich-aktion { border-color: #6aa8e8; }
+.sichern-teil .sich-aktion { border-color: var(--akzent); }
+.sich-verlauf { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sich-verlauf li { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; background: var(--flaeche);
+  border: 1px solid var(--linie); border-radius: var(--radius); }
+.sich-verlauf li.probleme, .sich-verlauf li.fehler { border-color: #a0453d; }
+.sich-verlauf .zeichen { flex: none; width: 1.4em; text-align: center; font-weight: 700; }
+.sich-verlauf .text { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.sich-verlauf .klein { font-size: .88rem; color: var(--text2); }
 .sich-feld { width: 100%; max-width: 520px; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--linie);
   background: var(--flaeche); color: var(--text); font: inherit; }
 .sich-kasten { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }

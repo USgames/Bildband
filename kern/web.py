@@ -551,7 +551,7 @@ class Handler(BaseHTTPRequestHandler):
                     if was == 'sicherung':
                         n, g = con.execute('SELECT COUNT(*), COALESCE(SUM(groesse), 0) FROM dateien').fetchone()
                         return self._json({'laufwerke': sicherung.laufwerke(self.album), 'stand': sicherung.stand(),
-                                           'zuletzt': db.einstellungen().get('sicherung_zuletzt'),
+                                           'zuletzt': db.einstellungen().get('sicherung_zuletzt'), 'verlauf': sicherung.verlauf(),
                                            'album': {'pfad': self.album, 'anzahl': n, 'bytes': g, 'fehlt': not os.path.isdir(self.album)}})
                     if was == 'sicherung/stand': return self._json(sicherung.stand())
                     if was == 'sicherung/plan': return self._json(sicherung.planen(self.album, q.get('wurzel'), q.get('modus', 'aktualisieren')))

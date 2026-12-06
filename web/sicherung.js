@@ -115,8 +115,10 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
   const geeignet = d.laufwerke.filter((l) => !l.gesperrt);
   const vorgabe = (laufendSichern && d.laufwerke.find(gleicheWurzel)) || (z && geeignet.find((l) => l.lw === z.laufwerk)) || geeignet.find((l) => l.sicherung) || geeignet.find((l) => l.art === 'usb') || null;
   const planBox = el('div', { class: 'sich-plan' });
-  const startKnopf = el('button', { type: 'button', class: 'knopf', text: 'Sicherung starten', disabled: true });
+  const startKnopf = el('button', { type: 'button', class: 'knopf haupt', text: '💾 Sicherung starten', disabled: true });
+  const startText = el('span', { class: 'sich-aktion-text' });
   const zielHinweis = el('p', { class: 'sich-box klein' });
+  const LAEUFT_TEXT = 'Gerade läuft eine Sicherung oder ein Zurückspielen – bitte warten, bis es fertig ist (Fortschritt oben).';
 
   const laufwerkKarte = (l, name, gewaehlt, beiWahl, mitSicherungInfo = true) => {
     const s = l.sicherung;
@@ -137,6 +139,7 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
   let planNr = 0;
   const planHolen = async () => {
     startKnopf.disabled = true;
+    startText.textContent = wurzel ? 'Wird berechnet …' : 'Erst oben unter „Wohin?“ eine Platte wählen.';
     if (!wurzel) { planBox.replaceChildren(el('p', { class: 'hinweis klein', text: geeignet.length ? 'Bitte oben ein Ziel wählen.' : 'Keine geeignete Platte gefunden. Externe Platte anstecken und „↻ Laufwerke neu suchen“ antippen.' })); zielHinweis.hidden = true; return; }
     const ziel = wurzel.replace(/\\$/, '') + '\\Bildband-Sicherung';
     zielHinweis.hidden = false;
@@ -146,7 +149,7 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
     planBox.replaceChildren(el('p', { class: 'hinweis klein', text: 'Wird berechnet …' }));
     let p;
     try { p = await holeJson(`/api/sicherung/plan?wurzel=${encodeURIComponent(wurzel)}&modus=${modus}`); }
-    catch (e) { if (nr === planNr) planBox.replaceChildren(el('p', { class: 'warn-text', text: e.message })); return; }
+    catch (e) { if (nr === planNr) { planBox.replaceChildren(el('p', { class: 'warn-text', text: e.message })); startText.textContent = 'Geht so nicht – siehe Meldung oben.'; } return; }
     if (nr !== planNr) return;
     const zeilen = [];
     if (modus === 'neu') {
@@ -172,7 +175,14 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
       el('p', { class: 'klein gedimmt', text: `Ziel: ${p.ziel_album}` }));
     const nichtsZuTun = modus !== 'neu' && p.vorhanden && !p.kopieren && !p.verschieben && !p.entfernen;
     startKnopf.disabled = !p.reicht || d.stand.laeuft;
-    startKnopf.textContent = nichtsZuTun ? 'Sicherung bestätigen (Tags und Favoriten aktualisieren)' : modus === 'neu' ? 'Komplett neu sichern' : 'Sicherung starten';
+    const lwName = p.laufwerk ? `${p.laufwerk.lw}${p.laufwerk.name ? ' „' + p.laufwerk.name + '“' : ''}` : wurzel;
+    const lwKurz = p.laufwerk ? p.laufwerk.lw : wurzel;
+    startKnopf.textContent = nichtsZuTun ? `💾 Sicherung auf ${lwKurz} abschließen` : modus === 'neu' ? `💾 Komplett neu auf ${lwKurz} sichern` : `💾 Sicherung auf ${lwKurz} starten`;
+    const modusName = { aktualisieren: 'Aktualisieren', abgleichen: 'Genau abgleichen', neu: 'Komplett neu sichern' }[modus];
+    startText.textContent = d.stand.laeuft ? LAEUFT_TEXT
+      : !p.reicht ? 'Nicht genug Platz auf dieser Platte – siehe oben.'
+      : nichtsZuTun ? 'Alle Dateien sind schon gesichert. Ein Klick sichert noch Tags und Favoriten und schließt die Sicherung ab.'
+      : `Hier klicken, um mit „${modusName}“ auf ${lwName} zu sichern.`;
     startKnopf.onclick = async () => {
       if (modus === 'neu' && p.vorhanden && !confirm(`Die vorhandene Sicherung in „${p.ziel}“ wird gelöscht und alles neu kopiert (${gb(p.kopieren_bytes)}).\n\nBis das fertig ist, gibt es auf dieser Platte keine gültige Sicherung. Fortfahren?`)) return;
       if (modus === 'abgleichen' && p.entfernen && !confirm(`${zahl(p.entfernen)} Dateien, die nicht mehr im Album sind, werden aus der Sicherung gelöscht.\n\nFortfahren?`)) return;
@@ -180,6 +190,7 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
       try { await postJson('/api/sicherung/starten', { wurzel, modus }); }
       catch (e) { alert(e.message); startKnopf.disabled = false; return; }
       d.stand.laeuft = true;
+      startText.textContent = LAEUFT_TEXT;
       zeigeStand({ laeuft: true, schritt: 'Vorbereiten', dateien_fertig: 0, dateien_gesamt: p.kopieren, bytes_fertig: 0, bytes_gesamt: p.kopieren_bytes, start: Date.now() / 1000, fehler: [], warnungen: [] });
       verfolgen();
       fortschritt.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -205,15 +216,16 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
       return el('label', { class: 'sich-modus' }, r, el('span', {}, el('strong', { text: titel }), el('span', { class: 'klein', text: text })));
     }));
 
-  const sichern = el('section', { class: 'sich-abschnitt' },
-    el('h2', { text: '1. Sichern' }),
+  const sichern = el('section', { class: 'sich-abschnitt sich-teil sichern-teil' },
+    el('h2', {}, '💾 1. Sichern', el('span', { class: 'unter', text: 'Album → Sicherungsplatte kopieren' })),
     el('h3', { text: 'Wohin?' }),
     zielListe,
     zielHinweis,
     el('h3', { text: 'Wie?' }),
     modusListe,
+    el('h3', { text: 'Was passiert?' }),
     planBox,
-    el('p', {}, startKnopf));
+    el('div', { class: 'sich-aktion' }, startKnopf, startText));
 
   // ---------- Zurückspielen ----------
   const mitSicherung = d.laufwerke.filter((l) => l.sicherung);
@@ -224,17 +236,22 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
   const alsAlbumKasten = el('input', { type: 'checkbox' });
   const alsAlbumZeile = el('label', { class: 'sich-kasten', hidden: true }, alsAlbumKasten, ' Diesen Ordner künftig als Album verwenden (z. B. neue Platte)');
   const zurueckBox = el('div', { class: 'sich-plan' });
-  const zurueckKnopf = el('button', { type: 'button', class: 'knopf', text: 'Zurückspielen', disabled: true });
-  const pruefKnopf = el('button', { type: 'button', class: 'knopf klein', text: 'Prüfen, was fehlt' });
+  const zurueckKnopf = el('button', { type: 'button', class: 'knopf haupt', text: '⏪ Zurückspielen', disabled: true });
+  const zurueckText = el('span', { class: 'sich-aktion-text' });
+  const pruefKnopf = el('button', { type: 'button', class: 'knopf klein', text: '↻ Erneut prüfen', title: 'Prüft noch einmal, was am Ziel fehlt (z. B. nach Änderungen im Explorer).' });
 
   const zurueckPruefen = async () => {
     zurueckKnopf.disabled = true;
     alsAlbumZeile.hidden = zielFeld.value.trim().toLowerCase() === d.album.pfad.toLowerCase();
-    if (!quelle) { zurueckBox.replaceChildren(el('p', { class: 'hinweis klein', text: 'Bitte die Platte mit der Sicherung wählen.' })); return; }
+    if (!quelle) {
+      zurueckBox.replaceChildren(el('p', { class: 'hinweis klein', text: 'Bitte die Platte mit der Sicherung wählen.' }));
+      zurueckText.textContent = 'Erst oben unter „Von welcher Platte?“ die Platte mit der Sicherung wählen.'; return;
+    }
     zurueckBox.replaceChildren(el('p', { class: 'hinweis klein', text: 'Wird geprüft …' }));
+    zurueckText.textContent = 'Wird geprüft …';
     let p;
     try { p = await holeJson(`/api/sicherung/zurueck_plan?wurzel=${encodeURIComponent(quelle)}&ziel=${encodeURIComponent(zielFeld.value.trim())}`); }
-    catch (e) { zurueckBox.replaceChildren(el('p', { class: 'warn-text', text: e.message })); return; }
+    catch (e) { zurueckBox.replaceChildren(el('p', { class: 'warn-text', text: e.message })); zurueckText.textContent = 'Geht so nicht – siehe Meldung oben.'; return; }
     const s = p.sicherung || {};
     const zeilen = [
       `In der Sicherung (Stand ${datum(s.zuletzt) || 'unbekannt'}): ${zahl(p.gesamt)} Dateien.`,
@@ -249,7 +266,13 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
     zurueckBox.replaceChildren(el('ul', { class: 'sich-liste' }, ...zeilen.map((t) => el('li', { text: t }))), platz,
       el('p', { class: 'klein gedimmt', text: `Von: ${p.quelle}\\Album  →  Nach: ${p.ziel_album}` }));
     zurueckKnopf.disabled = !p.reicht || d.stand.laeuft || (!p.fehlt && !tagsKasten.checked && !alsAlbumKasten.checked);
-    zurueckKnopf.textContent = p.fehlt ? `${zahl(p.fehlt)} Dateien zurückspielen` : 'Nur Tags und Favoriten übernehmen';
+    const qKurz = (mitSicherung.find((l) => l.wurzel === quelle) || {}).lw || quelle;
+    zurueckKnopf.textContent = p.fehlt ? `⏪ ${zahl(p.fehlt)} Dateien von ${qKurz} ${alsAlbumZeile.hidden ? 'ins Album' : 'in den Ordner oben'} zurückspielen` : `⏪ Nur Tags und Favoriten von ${qKurz} übernehmen`;
+    zurueckText.textContent = d.stand.laeuft ? LAEUFT_TEXT
+      : !p.reicht ? 'Am Ziel ist zu wenig Platz – siehe oben.'
+      : p.fehlt ? 'Hier klicken, um die fehlenden Dateien zurückzukopieren. Vorhandene Dateien bleiben unverändert.'
+      : zurueckKnopf.disabled ? 'Nichts zu tun: Am Ziel fehlt nichts.'
+      : 'Am Ziel fehlt nichts. Ein Klick übernimmt nur Tags und Favoriten aus der Sicherung. Im Normalfall ist das nicht nötig.';
     zurueckKnopf.onclick = async () => {
       if (!confirm(`${p.fehlt ? `${zahl(p.fehlt)} Dateien (${gb(p.fehlt_bytes)}) werden nach „${p.ziel_album}“ zurückkopiert.` : 'Es werden keine Dateien kopiert.'}`
         + `\nVorhandene Dateien werden nicht überschrieben.${tagsKasten.checked ? '\nTags und Favoriten werden aus der Sicherung übernommen.' : ''}\n\nStarten?`)) return;
@@ -257,6 +280,7 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
       try { await postJson('/api/sicherung/zurueckspielen', { wurzel: quelle, ziel: zielFeld.value.trim(), tags: tagsKasten.checked, als_album: alsAlbumKasten.checked && !alsAlbumZeile.hidden }); }
       catch (e) { alert(e.message); zurueckKnopf.disabled = false; return; }
       d.stand.laeuft = true;
+      zurueckText.textContent = LAEUFT_TEXT;
       zeigeStand({ laeuft: true, art: 'zurueck', schritt: 'Vorbereiten', dateien_fertig: 0, dateien_gesamt: p.fehlt, bytes_fertig: 0, bytes_gesamt: p.fehlt_bytes, start: Date.now() / 1000, fehler: [], warnungen: [] });
       verfolgen();
       fortschritt.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -266,8 +290,8 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
   zielFeld.addEventListener('change', zurueckPruefen);
   tagsKasten.addEventListener('change', zurueckPruefen);
 
-  const zurueck = el('section', { class: 'sich-abschnitt' },
-    el('h2', { text: '2. Im Schadensfall: Sicherung zurückspielen' }),
+  const zurueck = el('section', { class: 'sich-abschnitt sich-teil zurueck-teil' },
+    el('h2', {}, '⏪ 2. Zurückspielen', el('span', { class: 'unter', text: 'nur im Schadensfall: Sicherungsplatte → Album kopieren' })),
     el('p', { class: 'hinweis klein', text: 'Ist die Album-Platte defekt oder sind Dateien verloren gegangen: Platte mit der Sicherung anstecken, hier wählen und zurückspielen. '
       + 'Kopiert werden nur Dateien, die am Ziel fehlen – vorhandene werden nie überschrieben, und am Ziel wird nichts gelöscht. Jede Datei wird gegen ihren Fingerabdruck geprüft. Danach sind auch Tags und Favoriten wieder da.' }),
     el('p', { class: 'hinweis klein', text: 'Neue Platte? Sie kann denselben Laufwerksbuchstaben bekommen (Datenträgerverwaltung) – dann einfach den bisherigen Album-Ordner als Ziel lassen. Sonst den neuen Ort eintragen und „künftig als Album verwenden“ anhaken.' }),
@@ -280,11 +304,47 @@ export async function zeigeSicherung(inhalt, { el, setzePfad, setzeReiter }) {
     zielFeld,
     el('label', { class: 'sich-kasten' }, tagsKasten, ' Tags und Favoriten aus der Sicherung übernehmen'),
     alsAlbumZeile,
-    el('p', {}, pruefKnopf),
+    el('h3', { text: 'Was passiert?' }),
     zurueckBox,
-    el('p', {}, zurueckKnopf));
+    el('p', {}, pruefKnopf),
+    el('div', { class: 'sich-aktion' }, zurueckKnopf, zurueckText));
 
-  inhalt.replaceChildren(...kopf.filter(Boolean), fortschritt, sichern, zurueck);
+  // ---------- Verlauf: was wurde wann durchgeführt ----------
+  const VORGANG = { aktualisieren: 'Sicherung aktualisiert', abgleichen: 'Sicherung genau abgeglichen', neu: 'Komplett neu gesichert' };
+  const AUSGANG = {
+    ok: ['✓', 'erfolgreich', 'ok-text'], probleme: ['⚠', 'mit Problemen', 'warn-text'],
+    abgebrochen: ['■', 'abgebrochen', 'gedimmt'], fehler: ['✗', 'fehlgeschlagen', 'warn-text'],
+  };
+  const verlaufZeile = (v) => {
+    const [zeichen, wort, farbe] = AUSGANG[v.ausgang] || AUSGANG.fehler;
+    const was = v.art === 'zurueck' ? 'Sicherung zurückgespielt' : (VORGANG[v.modus] || 'Sicherung');
+    const titel = `${was} – ${v.ausgang === 'probleme' ? `${zahl(v.fehler)} Datei(en) mit Problemen` : wort}`;
+    const zahlen = [`${zahl(v.dateien)} Dateien ${v.art === 'zurueck' ? 'zurückkopiert' : 'kopiert'} (${gb(v.bytes)})`];
+    if (v.verschoben) zahlen.push(`${zahl(v.verschoben)} verschoben`);
+    if (v.entfernt) zahlen.push(`${zahl(v.entfernt)} ${v.modus === 'aktualisieren' ? 'nach „_Entfernt“' : 'gelöscht'}`);
+    return el('li', { class: v.ausgang },
+      el('span', { class: 'zeichen ' + farbe, text: zeichen, 'aria-hidden': 'true' }),
+      el('span', { class: 'text' },
+        el('strong', { text: titel }),
+        el('span', { class: 'klein', text: `${datum(v.start)} · Dauer ${dauer(v.dauer)} · ${v.art === 'zurueck' ? 'von' : 'auf'} ${v.laufwerk || '?'}` }),
+        el('span', { class: 'klein', text: zahlen.join(' · ') }),
+        v.meldung ? el('span', { class: 'klein gedimmt', text: v.meldung }) : null,
+        v.beispiele?.length ? el('details', { class: 'klein' }, el('summary', { text: 'Betroffene Dateien' }),
+          el('ul', { class: 'klein' }, ...v.beispiele.map((f) => el('li', { text: f })),
+            v.fehler > v.beispiele.length ? el('li', { text: `… und ${zahl(v.fehler - v.beispiele.length)} weitere` }) : null)) : null));
+  };
+  const verlauf = d.verlauf || [];
+  const ZEIGEN = 10;
+  const verlaufListe = el('ul', { class: 'sich-verlauf', 'aria-label': 'Verlauf der Sicherungen' }, ...verlauf.slice(0, ZEIGEN).map(verlaufZeile));
+  const alleKnopf = verlauf.length > ZEIGEN ? el('button', { type: 'button', class: 'knopf klein', text: `Alle ${zahl(verlauf.length)} Einträge anzeigen`,
+    onclick: () => { verlaufListe.replaceChildren(...verlauf.map(verlaufZeile)); alleKnopf.remove(); } }) : null;
+  const verlaufTeil = el('section', { class: 'sich-abschnitt' },
+    el('h2', { text: '3. Verlauf' }),
+    el('p', { class: 'hinweis klein', text: 'Was wann gesichert, abgeglichen oder zurückgespielt wurde – das Neueste zuerst.' }),
+    verlauf.length ? verlaufListe : el('p', { class: 'hinweis klein', text: 'Noch keine Einträge. Ab jetzt wird jede Sicherung und jedes Zurückspielen hier festgehalten.' }),
+    alleKnopf ? el('p', {}, alleKnopf) : null);
+
+  inhalt.replaceChildren(...kopf.filter(Boolean), fortschritt, sichern, zurueck, verlaufTeil);
   planHolen();
-  if (mitSicherung.length && quelle) zurueckPruefen();
+  zurueckPruefen();
 }

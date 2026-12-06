@@ -220,6 +220,29 @@ def _start(art, ziel, dateien, bytes_, wurzel=None, modus=None):
                        bytes_fertig=0, bytes_gesamt=bytes_, aktuell='', start=time.time(), ende=None, fehler=[],
                        fehler_anzahl=0, warnungen=[], ergebnis=None, ok=None, abbrechen=False)
 
+VERLAUF_MAX = 200   # so viele Einträge behält der Verlauf
+
+def _verlauf_merken(ausgang, **mehr):
+    """Hält einen fertigen Vorgang (Sichern/Zurückspielen) dauerhaft im Verlauf fest, das Neueste zuerst.
+    ausgang: 'ok', 'probleme' (fertig, aber einzelne Dateien fehlerhaft), 'abgebrochen' oder 'fehler'."""
+    try:
+        eintrag = {'start': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(zustand['start'] or time.time())),
+                   'ende': time.strftime('%Y-%m-%d %H:%M:%S'), 'dauer': round(time.time() - (zustand['start'] or time.time())),
+                   'art': zustand['art'], 'modus': zustand['modus'], 'ausgang': ausgang, 'meldung': zustand['ergebnis'] or '',
+                   'dateien': zustand['dateien_fertig'], 'bytes': zustand['bytes_fertig'], 'fehler': zustand['fehler_anzahl'],
+                   'beispiele': zustand['fehler'][:5]}
+        eintrag.update(mehr)
+        alt = db.einstellungen().get('sicherung_verlauf') or []
+        db.einstellung_speichern(sicherung_verlauf=([eintrag] + alt)[:VERLAUF_MAX])
+    except Exception as e:                       # der Verlauf darf die Sicherung nie stören
+        print('Sicherungsverlauf:', repr(e), flush=True)
+
+def verlauf():
+    return db.einstellungen().get('sicherung_verlauf') or []
+
+def _lw_text(l):
+    return f"{l['lw']} „{l['name'] or l['geraet']}“" if (l.get('name') or l.get('geraet')) else l['lw']
+
 def _zahl(n): return f'{n:,}'.replace(',', '.')
 
 def _gb(b):
@@ -305,6 +328,7 @@ def _sichern(album, wurzel, p):
     ziel_album = os.path.join(ziel, ALBUM_UNTER)
     heute = time.strftime('%Y-%m-%d_%H-%M')
     man = None
+    ausgang = 'fehler'
     try:
         if modus == 'neu' and os.path.isdir(ziel):
             # nur den eigenen Ordner auf dem Ziel löschen – sonst nichts
@@ -383,9 +407,11 @@ def _sichern(album, wurzel, p):
         db.einstellung_speichern(sicherung_zuletzt={'datum': jetzt, 'laufwerk': l['lw'], 'name': l['name'] or l['geraet'],
                                                      'anzahl': n, 'bytes': g, 'fehler': zustand['fehler_anzahl']})
         zustand['ok'] = not zustand['fehler_anzahl']
+        ausgang = 'ok' if zustand['ok'] else 'probleme'
         zustand['ergebnis'] = (f"Sicherung fertig: {_zahl(n)} Dateien ({_gb(g)}) in {p['ziel']}."
                                + (f" {zustand['fehler_anzahl']} Datei(en) konnten nicht gesichert werden." if zustand['fehler_anzahl'] else ''))
     except _Abbruch:
+        ausgang = 'abgebrochen'
         zustand['ok'] = False
         zustand['ergebnis'] = 'Abgebrochen. Was bis dahin kopiert war, ist gesichert – „Aktualisieren“ macht später dort weiter.'
     except Exception as e:
@@ -396,6 +422,8 @@ def _sichern(album, wurzel, p):
         if man:
             try: man.commit(); man.close()
             except sqlite3.Error: pass
+        _verlauf_merken(ausgang, laufwerk=_lw_text(p['laufwerk']), ziel=ziel,
+                        verschoben=len(verschieben), entfernt=len(weg))
         zustand.update(laeuft=False, ende=time.time(), schritt='Fertig', aktuell='')
 
 def _daten_sichern(ziel):
@@ -466,6 +494,7 @@ def zurueck_starten(album, wurzel, ziel_album, tags=True, als_album=False, nach_
 def _zurueck(album, p, tags, als_album, nach_album):
     quelle_album = os.path.join(p['quelle'], ALBUM_UNTER)
     ziel_album = p['ziel_album']
+    ausgang = 'fehler'
     try:
         os.makedirs(ziel_album, exist_ok=True)
         zustand['schritt'] = 'Dateien zurückkopieren'
@@ -493,10 +522,12 @@ def _zurueck(album, p, tags, als_album, nach_album):
             zustand['schritt'] = 'Index aktualisieren'
             index.aufbauen(neues_album or album)
         zustand['ok'] = not zustand['fehler_anzahl']
-        zustand['ergebnis'] = (f"Zurückgespielt: {_zahl(zustand['dateien_fertig'])} Dateien nach {ziel_album}." + text_tags
+        ausgang = 'ok' if zustand['ok'] else 'probleme'
+        zustand['ergebnis'] = (f"Zurückgespielt:{_zahl(zustand['dateien_fertig'])} Dateien nach {ziel_album}." + text_tags
                                + (f" {zustand['fehler_anzahl']} Datei(en) mit Fehlern." if zustand['fehler_anzahl'] else '')
                                + (' Dieser Ordner ist jetzt das Album.' if neues_album else ''))
     except _Abbruch:
+        ausgang = 'abgebrochen'
         zustand['ok'] = False
         zustand['ergebnis'] = 'Abgebrochen. Bereits zurückkopierte Dateien bleiben; ein erneutes Zurückspielen macht weiter.'
     except Exception as e:
@@ -504,6 +535,7 @@ def _zurueck(album, p, tags, als_album, nach_album):
         zustand['ergebnis'] = f'Zurückspielen fehlgeschlagen: {e}'
         print('Zurückspielen:', repr(e), flush=True)
     finally:
+        _verlauf_merken(ausgang, laufwerk=p['quelle'], ziel=ziel_album)
         zustand.update(laeuft=False, ende=time.time(), schritt='Fertig', aktuell='')
 
 def _daten_uebernehmen(quelle_db, art):
