@@ -27,6 +27,18 @@ NEIN_FENSTER = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 class SicherungFehler(Exception):
     pass
 
+def _wach_halten(ziel, *args):
+    """Führt Sichern/Zurückspielen aus und verhindert solange, dass Windows wegen Untätigkeit in den Energiesparmodus
+    geht (Bildschirm darf trotzdem ausgehen). Danach gilt wieder die normale Energieeinstellung."""
+    try:
+        import ctypes
+        setze = ctypes.windll.kernel32.SetThreadExecutionState
+    except (ImportError, AttributeError, OSError): setze = None
+    if setze: setze(0x80000001)               # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+    try: ziel(*args)
+    finally:
+        if setze: setze(0x80000000)           # ES_CONTINUOUS: Sperre aufheben
+
 class _Abbruch(Exception):
     pass
 
@@ -284,7 +296,7 @@ def starten(album, wurzel, modus):
     if not p['reicht']:
         raise SicherungFehler(f"Auf dem Ziel ist nicht genug Platz: nötig {_gb(p['benoetigt'])}, verfügbar {_gb(p['verfuegbar'])}.")
     _start('sichern', p['ziel'], p['kopieren'], p['kopieren_bytes'], wurzel=wurzel, modus=modus)
-    threading.Thread(target=_sichern, args=(album, wurzel, p), daemon=True).start()
+    threading.Thread(target=_wach_halten, args=(_sichern, album, wurzel, p), daemon=True).start()
     return {k: v for k, v in p.items() if k != '_listen'}
 
 def _sichern(album, wurzel, p):
@@ -448,7 +460,7 @@ def zurueck_starten(album, wurzel, ziel_album, tags=True, als_album=False, nach_
     if not p['reicht']:
         raise SicherungFehler(f"Am Ziel ist nicht genug Platz: nötig {_gb(p['benoetigt'])}, frei {_gb(p['frei'])}.")
     _start('zurueck', p['ziel_album'], p['fehlt'], p['fehlt_bytes'], wurzel=wurzel)
-    threading.Thread(target=_zurueck, args=(album, p, tags, als_album, nach_album), daemon=True).start()
+    threading.Thread(target=_wach_halten, args=(_zurueck, album, p, tags, als_album, nach_album), daemon=True).start()
     return {k: v for k, v in p.items() if k != '_fehlt'}
 
 def _zurueck(album, p, tags, als_album, nach_album):

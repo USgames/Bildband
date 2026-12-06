@@ -47,10 +47,14 @@ def startlink(einrichten):
         print('Start-Link entfernt.')
 
 def waechter(srv, minuten):
-    """Beendet Bildband nach so vielen Minuten ohne Benutzung (nicht, solange Index oder Fingerabdrücke laufen)."""
+    """Beendet Bildband nach so vielen Minuten ohne Benutzung – nie, solange Index, Fingerabdrücke, Smartphone-Import,
+    Sicherung oder Zurückspielen laufen. Die Wartezeit beginnt erst neu, wenn diese Arbeit fertig ist, damit das
+    Ergebnis (z. B. der Sicherung) danach noch abgerufen werden kann."""
     while True:
         time.sleep(20)
-        if index.zustand['laeuft'] or index.hash_zustand['laeuft'] or eingang.iphone_zustand['laeuft'] or sicherung.zustand['laeuft']: continue
+        if index.zustand['laeuft'] or index.hash_zustand['laeuft'] or eingang.iphone_zustand['laeuft'] or sicherung.zustand['laeuft']:
+            web.letzte_nutzung = time.time()
+            continue
         if time.time() - web.letzte_nutzung > minuten * 60:
             print(f'{minuten} {"Minute" if minuten == 1 else "Minuten"} nicht benutzt – Bildband beendet sich.', flush=True)
             srv.shutdown(); return

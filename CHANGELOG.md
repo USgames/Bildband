@@ -6,6 +6,9 @@ Hier steht, was sich an Bildband geändert hat, das Neueste zuerst.
 
 ## 6. Dezember 2026
 
+- **Verbessert:** Sicherung und Zurückspielen laufen sicher bis zum Ende.
+  - Bildband beendet sich währenddessen nie wegen Untätigkeit. Die Wartezeit bis zum automatischen Beenden beginnt erst, wenn die Sicherung fertig ist – so lässt sich das Ergebnis danach noch ansehen.
+  - Windows geht währenddessen nicht von selbst in den Energiesparmodus. Der Bildschirm darf trotzdem ausgehen.
 - **Verbessert:** Öffnest du die Seite **Sicherung** erneut, während eine Sicherung läuft (z. B. nach versehentlichem Schließen des Fensters), sind Ziel-Platte und Art der Sicherung so gewählt wie beim Start. Beim Zurückspielen gilt das für die Quell-Platte und das Ziel.
 - **Neu:** Der Knopf **„🧹 Import zurücksetzen …“** auf der Import-Seite räumt Bildbands Arbeitsreste im Ordner `daten` auf.
   - Er entfernt halbe Übertragungen, Zwischenkopien vom Smartphone, verwaiste Vorschaubilder und alte Fehlermeldungen.
