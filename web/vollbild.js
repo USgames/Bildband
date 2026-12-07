@@ -412,9 +412,24 @@ async function tagsAktuelles() {
   if (await tagDialog([d.id])) { geaendert = true; zeigeInfo(); }
 }
 // Ähnliche Bilder zum aktuellen Bild: eigene Ansicht, das Vollbild schließt dafür
+// Rückweg: „Zurück“ aus den ähnlichen Bildern öffnet wieder das Vollbild, aus dem die Suche kam (auch über mehrere Stufen)
+const rueckwege = [];   // [{hash, liste, pos, info}]
+export function rueckwegMoeglich() { return rueckwege.length > 0 && location.hash.startsWith('#/aehnlich/'); }
+/** Von app.js nach jedem Ansichtswechsel aufgerufen. */
+export function vollbildRueckweg() {
+  const h = location.hash;
+  const oben = rueckwege[rueckwege.length - 1];
+  if (oben && oben.hash === h) {
+    rueckwege.pop();
+    info.hidden = oben.info;
+    oeffneVollbild(oben.liste, Math.min(oben.pos, oben.liste.length - 1));
+  } else if (!h.startsWith('#/aehnlich/')) rueckwege.length = 0;   // anderswohin gewechselt: Rückwege verfallen
+}
 function aehnlicheZeigen() {
   const d = liste[pos]; if (!d || d.t !== 'bild') return;
+  const merken = { hash: location.hash || '#/ordner/', liste: liste.slice(), pos, info: info.hidden };
   schliessen();
+  rueckwege.push(merken);
   const ziel = `#/aehnlich/${d.id}`;
   if (location.hash === ziel) window.dispatchEvent(new HashChangeEvent('hashchange'));   // schon hier: neu suchen
   else location.hash = ziel;

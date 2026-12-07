@@ -1,6 +1,9 @@
 // Ähnliche Bilder zu einem Bild (aus dem Vollbild): sucht im ganzen Album nach optisch ähnlichen Aufnahmen.
 // Beim ersten Mal berechnet der Server für jedes Bild einen Fingerabdruck (dauert etwas); danach geht es schnell.
-export async function zeigeAehnlich(inhalt, id, { el, setzePfad, setzeReiter, holeJson, postJson, raster, titel, zahl, anzahlText, auswaehlenKnopf, groessenSchalter }) {
+export async function zeigeAehnlich(inhalt, id, { el, setzePfad, setzeReiter, holeJson, postJson, raster, titel, zahl, anzahlText, auswaehlenKnopf, groessenSchalter, zurueckZumBild = false }) {
+  // Kam die Suche aus dem Vollbild, führt dieser Knopf (wie „Zurück“) genau dorthin zurück
+  const zurueck = zurueckZumBild ? el('button', { type: 'button', class: 'knopf klein', text: '← Zurück zum Bild',
+    title: 'Zurück zur Einzelbildansicht, aus der die Suche kam', onclick: () => history.back() }) : null;
   setzeReiter(null); setzePfad([{ name: 'Ähnliche Bilder' }]);
   if (!id) { inhalt.replaceChildren(titel('Ähnliche Bilder', null), el('p', { class: 'hinweis', text: 'Kein Bild angegeben.' })); return; }
   const [ref] = await postJson('/api/dateien/liste', { ids: [id] });
@@ -11,7 +14,7 @@ export async function zeigeAehnlich(inhalt, id, { el, setzePfad, setzeReiter, ho
   const kopf = el('section', { class: 'aehnlich-kopf' },
     el('h2', { text: 'Ausgangsbild' }), raster([ref]));
   const unten = el('div', { class: 'aehnlich-treffer' }, stand, balken);
-  inhalt.replaceChildren(titel('Ähnliche Bilder', null), kopf, unten);
+  inhalt.replaceChildren(titel('Ähnliche Bilder', null, zurueck), kopf, unten);
   // „Alle auswählen“ soll nur die Treffer erfassen, nicht das Ausgangsbild
   kopf.querySelectorAll('.kachel[data-id]').forEach((k) => k.removeAttribute('data-id'));
 

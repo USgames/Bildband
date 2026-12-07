@@ -6,6 +6,7 @@ Hier steht, was sich an Bildband geändert hat, das Neueste zuerst.
 
 ## 7. Dezember 2026
 
+- **Behoben:** Nach „Ähnliche Bilder“ führte „Zurück“ in die Ordneransicht statt zum Bild, von dem die Suche ausging. Jetzt öffnet „Zurück“ (Knopf ←, Browser oder Maustaste) wieder genau dieses Bild im Vollbild, samt Blättern durch die Liste von vorher. Das gilt auch über mehrere Suchen hintereinander. Dazu gibt es auf der Ergebnisseite den Knopf **„← Zurück zum Bild“**.
 - **Neu:** Neben „Bildband“ oben links steht ein **Home-Knopf** mit Haus-Symbol. Ein Klick führt von überall zur Startseite. Auf der Startseite selbst ist er gelb hervorgehoben.
 - **Neu:** Der Infobereich im Vollbild zeigt die **Position** des Bildes. Hat das Bild eine GPS-Angabe, stehen dort die Koordinaten und eine kleine Karte mit Stecknadel. Ein Klick darauf öffnet die große Karte, nah am Aufnahmeort. Das Bild ist dort hervorgehoben, und die Bilder an dieser Stelle stehen gleich darunter. Ohne Position steht dort „keine Angabe im Bild“.
 - **Neu:** **„🔁 Ähnliche Bilder“** im Vollbild (im Infobereich oder mit Taste A) sucht im ganzen Album nach optisch ähnlichen Aufnahmen. Die ähnlichsten erscheinen zuerst. Beim ersten Mal vergleicht Bildband alle Bilder einmal (mit Fortschrittsbalken), danach geht die Suche schnell. Genau gleiche Kopien stehen weiter unter „Dubletten“.

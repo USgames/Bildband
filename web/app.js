@@ -1,5 +1,5 @@
 // Bildband – Oberfläche: Ordner, Zeitleiste, Bildraster. Navigation über die Adresse (#/...).
-import { oeffneVollbild, setzeOrdnerWahl } from './vollbild.js';
+import { oeffneVollbild, setzeOrdnerWahl, vollbildRueckweg, rueckwegMoeglich } from './vollbild.js';
 import { zustand, loeschen, wiederherstellen, postJson, meldung, medienUrl, herunterladen, teilen, teilenMoeglich } from './aktionen.js';
 import { zeigeKarte } from './karte.js';
 import { zeigeAehnlich } from './aehnlich.js';
@@ -1201,7 +1201,7 @@ async function route(_e, { oben = true } = {}) {
     else if (art === 'karte') await zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson, postJson, raster, titel, zahl, anzahlText,
       auswaehlenKnopf, groessenSchalter, vorschauUrl: (id) => medienUrl('vorschau', id), fokus: /^\d+$/.test(rest[0] || '') ? +rest[0] : null });
     else if (art === 'aehnlich') await zeigeAehnlich(inhalt, +rest[0] || 0, { el, setzePfad, setzeReiter, holeJson, postJson, raster, titel, zahl, anzahlText,
-      auswaehlenKnopf, groessenSchalter, vorschauUrl: (id) => medienUrl('vorschau', id) });
+      auswaehlenKnopf, groessenSchalter, vorschauUrl: (id) => medienUrl('vorschau', id), zurueckZumBild: rueckwegMoeglich() });
     else await zeigeOrdner(art === 'ordner' ? dekodiere(rest.join('/')) : '');
     if (oben) { inhalt.focus({ preventScroll: true }); window.scrollTo(0, 0); }
     else window.scrollTo(0, y);
@@ -1209,6 +1209,7 @@ async function route(_e, { oben = true } = {}) {
     inhalt.replaceChildren(el('p', { class: 'hinweis', text: 'Fehler: ' + e.message }));
   }
   leisteBereit();   // Ansicht ohne Bilder (Import, Sicherung, …): untere Leiste ausblenden
+  if (oben) vollbildRueckweg();   // zurück aus „Ähnliche Bilder“: wieder das Vollbild von vorher
 }
 // Ansicht nach einer Änderung neu laden, ohne nach oben zu springen
 function neuLaden() { aktualisiereZustand().then(() => route(null, { oben: false })); }
