@@ -153,9 +153,27 @@ auswahlKopieren.addEventListener('click', async () => {
   } else { meldung(text); neuLaden(); }
 });
 
+// Untere Leiste: In Ansichten mit Bildern (Ordner, Zeitleiste, Tags, Suche, Karte …) steht sie immer bereit –
+// mit „Auswählen“ und „Alle (n) auswählen“. So liegen Auswählen, Alle und danach Tags/Favorit/… in einer Ebene.
+const auswahlStart = document.getElementById('auswahl-start');
+const auswahlEnde = document.getElementById('auswahl-ende');
+const standardAktion = () => zustand.loeschenErlaubt ? loeschAktion : null;
+function leisteBereit() {
+  if (auswahl.aktiv) return;
+  const moeglich = !!inhalt.querySelector('.auswahl-moeglich');
+  document.body.classList.toggle('auswahl-bereit', moeglich);
+  auswahlLeiste.hidden = !moeglich;
+  if (!moeglich) return;
+  auswahlStart.hidden = false; auswahlEnde.hidden = true;
+  auswahlAktion.hidden = auswahlTags.hidden = auswahlFav.hidden = auswahlLaden.hidden = auswahlVerschieben.hidden = auswahlKopieren.hidden = true;
+  auswahlZaehlen();
+}
+auswahlStart.addEventListener('click', () => auswahlStarten(standardAktion(), { mitTags: true }));
+
 // aktion: Hauptknopf (z. B. Löschen; null = keiner); mitTags: zusätzlich „Tags …“ und „Favorit“ anbieten
 function auswahlStarten(aktion, { mitTags = false } = {}) {
   auswahl.aktiv = true; auswahl.ids.clear(); auswahl.aktion = aktion;
+  auswahlStart.hidden = true; auswahlEnde.hidden = false;
   auswahlAktion.hidden = !aktion;
   if (aktion) { auswahlAktion.textContent = aktion.text; auswahlAktion.className = 'knopf' + (aktion.gefahr ? ' gefahr' : ''); }
   auswahlTags.hidden = auswahlFav.hidden = auswahlLaden.hidden = !mitTags;
@@ -168,7 +186,9 @@ function auswahlBeenden() {
   auswahl.aktiv = false; auswahl.ids.clear();
   document.body.classList.remove('waehlen'); auswahlLeiste.hidden = true;
   document.querySelectorAll('.kachel.gewaehlt').forEach((k) => k.classList.remove('gewaehlt'));
+  document.querySelectorAll('.kachel[aria-pressed="true"]').forEach((k) => k.setAttribute('aria-pressed', 'false'));
   document.querySelectorAll('.auswaehlen-knopf').forEach(auswaehlenKnopfSetzen);
+  leisteBereit();   // in Bild-Ansichten bleibt die Leiste mit „Auswählen“ stehen
 }
 function auswaehlenKnopfSetzen(k) {
   k.textContent = auswahl.aktiv ? 'Auswahl beenden' : 'Auswählen';
@@ -180,14 +200,20 @@ const auswahlAlle = document.getElementById('auswahl-alle');
 const sichtbareKacheln = () => [...inhalt.querySelectorAll('.kachel[data-id]')];
 function auswahlZaehlen() {
   const n = auswahl.ids.size;
+  const k = sichtbareKacheln();
+  auswahlAlle.hidden = !k.length;
+  if (!auswahl.aktiv) {   // Leiste in Bereitschaft
+    auswahlText.textContent = 'Mehrere Bilder bearbeiten:';
+    auswahlAlle.textContent = `Alle (${zahl(k.length)}) auswählen`;
+    return;
+  }
   auswahlText.textContent = `${zahl(n)} ausgewählt`;
   auswahlAktion.disabled = auswahlTags.disabled = auswahlFav.disabled = auswahlVerschieben.disabled = auswahlKopieren.disabled = auswahlLaden.disabled = n === 0;
-  const k = sichtbareKacheln();
   const alleGewaehlt = k.length > 0 && k.every((x) => auswahl.ids.has(+x.dataset.id));
   auswahlAlle.textContent = alleGewaehlt ? 'Keine' : `Alle (${zahl(k.length)})`;
-  auswahlAlle.hidden = !k.length;
 }
 auswahlAlle.addEventListener('click', () => {
+  if (!auswahl.aktiv) auswahlStarten(standardAktion(), { mitTags: true });   // „Alle auswählen“ direkt aus der Bereitschaft
   const k = sichtbareKacheln();
   const an = !k.every((x) => auswahl.ids.has(+x.dataset.id));
   for (const x of k) {
@@ -242,11 +268,9 @@ auswahlFav.addEventListener('click', async () => {
 });
 
 function auswaehlenKnopf() {
-  // Umschalter: erneutes Antippen beendet die Auswahl wieder (Kreise verschwinden)
-  const k = el('button', { class: 'knopf klein auswaehlen-knopf', type: 'button',
-    onclick: () => auswahl.aktiv ? auswahlBeenden() : auswahlStarten(zustand.loeschenErlaubt ? loeschAktion : null, { mitTags: true }) });
-  auswaehlenKnopfSetzen(k);
-  return k;
+  // „Auswählen“ steht jetzt unten in der Leiste. Die Ansicht setzt nur eine unsichtbare Marke: hier lässt sich auswählen.
+  queueMicrotask(leisteBereit);
+  return el('span', { class: 'auswahl-moeglich', hidden: true });
 }
 
 // ---------- Kachel mit Video-Vorschau (Daumenkino) ----------
@@ -1029,7 +1053,7 @@ async function zeigeTags(auswahlText) {
     inhalt.replaceChildren(titel('Tags', null, neuerTag),
       el('p', { class: 'hinweis klein', text: tags.length
         ? 'Tippe auf einen Tag, um alle Bilder damit zu sehen – egal in welchem Ordner. Weitere Tags antippen grenzt ein (Bilder, die alle gewählten Tags haben). Ordnernamen sind automatisch Tags: Jedes Bild trägt die Namen seiner Ordner (ohne Jahres- und Datumsordner) – „Autos“ zeigt also alles aus Ordnern namens Autos samt Unterordnern. Zum Löschen einen oder mehrere Tags antippen, dann „🗑 Tags löschen“.'
-        : 'Noch keine Tags. Lege einen an, oder öffne ein Bild und tippe auf 🏷. In Ordnern und der Zeitleiste kannst du mit „Auswählen“ viele Bilder auf einmal taggen.' }),
+        : 'Noch keine Tags. Lege einen an, oder öffne ein Bild und tippe auf 🏷. In Ordnern und der Zeitleiste kannst du mit „Auswählen“ in der unteren Leiste viele Bilder auf einmal taggen.' }),
       leiste);
     return;
   }
@@ -1133,6 +1157,8 @@ async function route(_e, { oben = true } = {}) {
   const [art, ...rest] = h.split('/');
   const y = window.scrollY;
   if (oben && auswahl.aktiv) auswahlBeenden();
+  // Neue Ansicht: Leiste erst einmal weg; Ansichten mit Bildern holen sie selbst zurück (auswaehlenKnopf)
+  if (oben) { auswahlLeiste.hidden = true; document.body.classList.remove('auswahl-bereit'); }
   document.body.classList.remove('import-offen'); inhalt.ondragover = inhalt.ondrop = inhalt.ondragleave = null;
   try {
     if (art === 'import') await zeigeImport(inhalt, { setzePfad, setzeReiter, ordnerWaehlen, ordnerHref, aktualisiereZaehler: importZaehler, letzterOrdner: () => letzterOrdner });
@@ -1154,6 +1180,7 @@ async function route(_e, { oben = true } = {}) {
   } catch (e) {
     inhalt.replaceChildren(el('p', { class: 'hinweis', text: 'Fehler: ' + e.message }));
   }
+  leisteBereit();   // Ansicht ohne Bilder (Import, Sicherung, …): untere Leiste ausblenden
 }
 // Ansicht nach einer Änderung neu laden, ohne nach oben zu springen
 function neuLaden() { aktualisiereZustand().then(() => route(null, { oben: false })); }

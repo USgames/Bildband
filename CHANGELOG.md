@@ -4,6 +4,13 @@ Hier steht, was sich an Bildband geändert hat, das Neueste zuerst.
 
 **Neu** steht für neue Funktionen, **Verbessert** für Änderungen an vorhandenen Funktionen, **Behoben** für Fehlerkorrekturen.
 
+## 7. Dezember 2026
+
+- **Verbessert:** **„Auswählen“ steht jetzt unten in der Leiste** statt oben in der Titelzeile. In jeder Ansicht mit Bildern (Ordner, Zeitleiste, Tags, Favoriten, Suche, Karte, „An diesem Tag“) wartet unten eine Leiste mit **„☑ Auswählen“** und **„Alle (n) auswählen“**.
+  - Auswählen, Alle und danach Tags, Favorit, Verschieben usw. liegen so in einer Ebene.
+  - Alle Bilder taggen geht in zwei Klicks: „Alle (n) auswählen“, dann „🏷 Tags …“.
+  - Nach „Fertig“ bleibt die Leiste in Bereitschaft. Auf Seiten ohne Bilder (Import, Sicherung, Tag-Übersicht) ist sie ausgeblendet.
+
 ## 6. Dezember 2026
 
 - **Behoben:** Nach einer Sicherung bot die Sicherungsseite weiter „Ein Klick sichert noch Tags und Favoriten“ an, obwohl schon alles gesichert war. Jetzt erkennt Bildband, ob Tags und Favoriten seit der letzten Sicherung auf dieser Platte geändert wurden.

@@ -139,7 +139,14 @@ body.waehlen .kachel .haken { display: grid; }
 .auswahl-leiste[hidden] { display: none; }
 .auswahl-leiste span { margin-right: auto; }
 .auswahl-leiste .knopf { margin: 0; }
-body.waehlen .inhalt { padding-bottom: 96px; }
+body.waehlen .inhalt, body.auswahl-bereit .inhalt { padding-bottom: 96px; }
+body.auswahl-bereit .meldung { bottom: 88px; }
+.auswahl-leiste #auswahl-text { font-weight: 600; }
+/* Schmales Handy: in Bereitschaft nur die zwei Knöpfe, damit sie in eine Zeile passen */
+@media (max-width: 480px) {
+  body:not(.waehlen) .auswahl-leiste #auswahl-text { display: none; }
+  body:not(.waehlen) .auswahl-leiste #auswahl-start { margin-left: auto; }
+}
 
 /* Video-Daumenkino */
 .kachel .film { position: absolute; inset: 0; background-size: 800% 100%; background-repeat: no-repeat; }
