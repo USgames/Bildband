@@ -78,6 +78,34 @@ def einlesen(album):
     threading.Thread(target=lauf, daemon=True).start()
     return True
 
+def position(con, album, did):
+    """Position einer einzelnen Datei für den Infobereich: (lat, lon) oder None. Noch nicht gelesen: jetzt lesen und merken."""
+    r = con.execute('SELECT lat, lon FROM orte WHERE id=?', (did,)).fetchone()
+    if r: return (r['lat'], r['lon']) if r['lat'] is not None else None
+    d = con.execute('SELECT rel FROM dateien WHERE id=?', (did,)).fetchone()
+    if not d: return None
+    pfad = os.path.join(album, d['rel'])
+    if not os.path.isfile(pfad): return None
+    pos = None
+    if os.path.isfile(index.EXIFTOOL):
+        # Pfad über eine Argumentdatei übergeben (UTF-8), damit auch Umlaute im Namen sicher ankommen
+        with tempfile.NamedTemporaryFile('w', encoding='utf-8', suffix='.txt', delete=False) as f:
+            f.write(pfad); arg = f.name
+        try:
+            p = subprocess.run([index.EXIFTOOL, '-j', '-n', '-fast', '-charset', 'filename=utf8', '-GPSLatitude', '-GPSLongitude',
+                                '-GPSLatitudeRef', '-GPSLongitudeRef', '-GPSCoordinates', '-@', arg],
+                               capture_output=True, timeout=30, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            e = (json.loads(p.stdout.decode('utf-8') or '[]') or [{}])[0]
+            pos = _aus_exiftool(e)
+        except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+            return None   # nicht merken: beim nächsten Mal erneut versuchen
+        finally:
+            os.remove(arg)
+    elif os.path.splitext(pfad)[1].lower() in ('.jpg', '.jpeg'):
+        pos = _aus_pillow(pfad)
+    with con: con.execute('INSERT OR REPLACE INTO orte(id, lat, lon) VALUES(?,?,?)', (did, *(pos or (None, None))))
+    return pos
+
 def punkte(con):
     """Alle Aufnahmen mit Position: [[id, lat, lon], …] (auf 5 Nachkommastellen ≈ 1 m gerundet)."""
     return [[r[0], round(r[1], 5), round(r[2], 5)] for r in

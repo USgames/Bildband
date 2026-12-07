@@ -134,7 +134,7 @@
           <div class="karte"><div class="sym">📁</div><h3>Ordner &amp; Zeitleiste</h3><p>Deine Ordnerstruktur mit Titelbildern – oder alle Aufnahmen nach Jahr und Monat, mit Datum aus EXIF, Dateiname oder Ordner.</p></div>
           <div class="karte"><div class="sym">🔍</div><h3>Suche</h3><p>Die Lupe oben sucht in Ordnern, Dateinamen, Tags, Jahren und Monaten – „Bremen 2019“ oder „Urlaub Mai“ genügt.</p></div>
           <div class="karte"><div class="sym">📅</div><h3>An diesem Tag</h3><p>Auf der Startseite tauchen Aufnahmen vom selben Tag aus früheren Jahren auf – „vor 3 Jahren“.</p></div>
-          <div class="karte"><div class="sym">🗺</div><h3>Karte</h3><p>Alle Aufnahmen mit GPS-Position auf einer OpenStreetMap-Karte, nahe Orte zusammengefasst. Ein Tipp zeigt die Bilder von dort.</p></div>
+          <div class="karte"><div class="sym">🗺</div><h3>Karte</h3><p>Alle Aufnahmen mit GPS-Position auf einer OpenStreetMap-Karte, nahe Orte zusammengefasst. Ein Tipp zeigt die Bilder von dort. Im Vollbild zeigen die Bildinfos die Position mit kleiner Karte.</p></div>
           <div class="karte"><div class="sym">▶</div><h3>Diashow</h3><p>Was gerade zu sehen ist – Ordner, Tag, Suchergebnis, Zeitleiste – als Diashow im Vollbild, mit einstellbarem Takt. Videos werden übersprungen.</p></div>
           <div class="karte"><div class="sym">⟳</div><h3>Verlustfrei drehen</h3><p>Schief liegende JPEGs dreht Bildband über die EXIF-Ausrichtung. Die Bilddaten selbst bleiben unangetastet, Tags und Favoriten bleiben erhalten.</p></div>
           <div class="karte"><div class="sym">↦</div><h3>Einzeln verschieben</h3><p>Im Vollbild legst du das gezeigte Bild mit einem Klick (oder Taste V) in einen anderen Ordner und siehst gleich das nächste.</p></div>
@@ -144,6 +144,7 @@
           <div class="karte"><div class="sym">🔁</div><h3>Umzugsfest</h3><p>Tags und Favoriten hängen am Inhalt der Datei, nicht am Pfad. Verschieben oder umbenennen im Explorer schadet nicht.</p></div>
           <div class="karte"><div class="sym">🗑</div><h3>Papierkorb mit Rückweg</h3><p>Löschen heißt erst einmal nur verschieben in einen Papierkorb-Ordner im Album. Von dort lässt sich alles wiederherstellen, bis du den Papierkorb leerst.</p></div>
           <div class="karte"><div class="sym">⤓</div><h3>Import vom Handy</h3><p>Bilder hochladen, ablegen oder per USB-Kabel vom Smartphone holen (iPhone oder Android). Erst ansehen und taggen, dann ins Album – nichts doppelt. Die Sortierhilfe teilt den Import nach Tagen und Ausflügen auf und schlägt passende Ordner vor.</p></div>
+          <div class="karte"><div class="sym">🔎</div><h3>Ähnliche Bilder</h3><p>Im Vollbild findet „Ähnliche Bilder“ optisch ähnliche Aufnahmen im ganzen Album, die ähnlichsten zuerst.</p></div>
           <div class="karte"><div class="sym">🔁</div><h3>Serienbilder ausdünnen</h3><p>Zehnmal fast dasselbe Foto? Bildband findet ähnliche Serien im Import und im Album, markiert das schärfste und legt die übrigen auf deinen Klick ins Archiv.</p></div>
           <div class="karte"><div class="sym">▶</div><h3>Videos, auch alte</h3><p>Videos laufen direkt im Browser. Alte Formate wie AVI, MPG oder WMV wandelt Bildband mit ffmpeg beim ersten Abspielen um, und das Video startet trotzdem sofort. Beim Darüberfahren zeigt ein Daumenkino, was drin ist.</p></div>
           <div class="karte"><div class="sym">💾</div><h3>Sicherung auf USB-Platte</h3><p>Ein Knopf sichert alle Bilder, Videos, Tags und Favoriten auf eine andere Platte. Spätere Sicherungen kopieren nur Neues. Im Schadensfall spielt Bildband alles zurück.</p></div>
@@ -176,7 +177,7 @@
 
         <div class="zeile anders">
           <figure><img src="bilder/dubletten.png" alt="Dubletten-Ansicht mit zwei gleichen Bildern an verschiedenen Orten" loading="lazy" width="1280" height="800"></figure>
-          <div><h3>Doppeltes aufräumen</h3><p>Bildband zeigt jede Gruppe gleicher Bilder mit allen Speicherorten. „Nur dieses behalten“ – die übrigen Kopien wandern in den Papierkorb.</p></div>
+          <div><h3>Doppeltes aufräumen</h3><p>Bildband zeigt jede Gruppe gleicher Bilder mit allen Speicherorten. Hake „behalten“ an, was bleiben soll, auch mehrere Kopien – die übrigen wandern in den Papierkorb.</p></div>
         </div>
 
         <div class="zeile hoch">
@@ -217,6 +218,7 @@
         <h2>Neu in Bildband</h2>
         <p class="einleitung">Bildband wächst Schritt für Schritt. Die jüngsten Verbesserungen:</p>
         <ul class="liste-haken">
+          <li><strong>Position und ähnliche Bilder im Vollbild.</strong> Der Infobereich zeigt, wo ein Foto aufgenommen wurde, mit kleiner Karte. Ein Klick führt zur großen Karte. „Ähnliche Bilder“ findet optisch ähnliche Aufnahmen im ganzen Album.</li>
           <li><strong>Sicherung mit Verlauf.</strong> Eine Liste zeigt, was wann gesichert, abgeglichen oder zurückgespielt wurde und ob es geklappt hat. Die Sicherung läuft sicher bis zum Ende: Bildband und Windows schalten währenddessen nicht ab.</li>
           <li><strong>Ordner hineinziehen.</strong> Ganze Ordner samt Unterordnern auf die Import-Seite ziehen, auch mehrere auf einmal. Nebendateien wie .AAE übergeht Bildband.</li>
           <li><strong>„Schon im Album überspringen“.</strong> Ein Klick nimmt alle Doppelten aus dem Eingang.</li>
@@ -247,7 +249,7 @@
         <h2>Deine Bilder bleiben bei dir</h2>
         <ul class="liste-haken">
           <li><strong>Keine Cloud, kein Konto.</strong> Bildband läuft vollständig auf deinem PC.</li>
-          <li><strong>Kein Tracking, keine Cookies.</strong> Die Oberfläche lädt nichts aus dem Internet. Einzige Ausnahme: Öffnest du die Karte, lädt der Browser die Kartenbilder von OpenStreetMap. Deine Fotos und ihre Positionen verlassen den PC dabei nicht.</li>
+          <li><strong>Kein Tracking, keine Cookies.</strong> Die Oberfläche lädt nichts aus dem Internet. Einzige Ausnahme: Öffnest du die Karte (oder die kleine Karte in den Bildinfos), lädt der Browser die Kartenbilder von OpenStreetMap. Deine Fotos und ihre Positionen verlassen den PC dabei nicht.</li>
           <li><strong>Nur lesen als Grundsatz.</strong> Was Bildband selbst anlegt (Datenbank, Vorschaubilder, Einstellungen), liegt im Unterordner <code>daten\</code> des Programms. In deinem Bilderordner ändert sich nur etwas auf deinen ausdrücklichen Klick: Ordner verwalten, Papierkorb, Archiv, Import, Drehen, Sicherung zurückspielen.</li>
           <li><strong>Sicherung ohne Cloud.</strong> Gesichert wird nur auf deine eigene Platte, und nur am PC selbst, nicht übers WLAN.</li>
           <li><strong>Erst in den Papierkorb.</strong> Gelöschtes landet in einem Papierkorb-Ordner und lässt sich wiederherstellen. Endgültig weg ist es erst, wenn du den Papierkorb leerst, nach zwei Rückfragen.</li>

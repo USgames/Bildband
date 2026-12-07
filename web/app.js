@@ -2,6 +2,7 @@
 import { oeffneVollbild, setzeOrdnerWahl } from './vollbild.js';
 import { zustand, loeschen, wiederherstellen, postJson, meldung, medienUrl, herunterladen, teilen, teilenMoeglich } from './aktionen.js';
 import { zeigeKarte } from './karte.js';
+import { zeigeAehnlich } from './aehnlich.js';
 import { dublettenVergleich } from './dubletten.js';
 import { tagDialog, tagChip, favoritSetzen, alleTags } from './tags.js';
 import { zeigeImport } from './import.js';
@@ -359,7 +360,7 @@ async function zeigeDubletten() {
       el('a', { class: 'knopf klein', href: '#/papierkorb', text: '🗑 Papierkorb' })))];
   if (gruppen.length) {
     const teile = [imAlbum
-      ? `${zahl(imAlbum)} ${imAlbum === 1 ? 'Gruppe hat' : 'Gruppen haben'} mehrere Kopien im Album. Tippe beim richtigen Speicherort auf „nur dieses behalten“ – die anderen Kopien kommen in den Papierkorb. ` +
+      ? `${zahl(imAlbum)} ${imAlbum === 1 ? 'Gruppe hat' : 'Gruppen haben'} mehrere Kopien im Album. Kreuze bei den Kopien, die bleiben sollen, „behalten“ an – auch mehrere – und tippe dann auf „Übrige … in den Papierkorb“. ` +
         '„Im Album aufräumen …“ erledigt das für alle Gruppen auf einmal (mit Vorschau).'
       : 'Jede Dublette liegt nur einmal im Album. Im Album gibt es nichts aufzuräumen.'];
     if (mitArchiv) teile.push(`${zahl(mitArchiv)} ${mitArchiv === 1 ? 'Gruppe hat' : 'Gruppen haben'} zusätzlich Kopien im Archiv (_Archiv\\Duplikate). ` +
@@ -383,13 +384,30 @@ async function zeigeDubletten() {
     for (const ende = Math.min(gruppen.length, pos + 40); pos < ende; pos++) {
       const g = gruppen[pos], n = g.dateien.length + g.archiv.length;
       const mehrere = g.dateien.length > 1 && zustand.loeschenErlaubt;
+      // Je Kopie im Album ein Häkchen „behalten“; die übrigen gehen per Knopf in den Papierkorb (mindestens eine bleibt immer)
+      const behalten = new Set();
+      const wegKnopf = mehrere ? el('button', { class: 'knopf klein gefahr', type: 'button', disabled: true, onclick: async () => {
+        const weg = g.dateien.filter((x) => !behalten.has(x.id));
+        if (!behalten.size || !weg.length) return;
+        const pfad = (x) => (x.o ? x.o + '\\' : '') + x.n;
+        const beschr = (weg.length === 1 ? 'Die nicht angehakte Kopie' : `Die ${weg.length} nicht angehakten Kopien`) +
+          `\n\n${weg.map(pfad).join('\n')}\n\nBehalten ${behalten.size === 1 ? 'wird' : 'werden'}:\n` +
+          `${g.dateien.filter((x) => behalten.has(x.id)).map(pfad).join('\n')}\n\n`;
+        if (await loeschen(weg.map((x) => x.id), beschr, { nachher: neuLaden })) neuLaden();
+      } }) : null;
+      const wegZeigen = () => {
+        const n2 = g.dateien.length - behalten.size;
+        wegKnopf.disabled = !behalten.size || !n2;
+        wegKnopf.textContent = !behalten.size ? 'Erst ankreuzen, was bleiben soll'
+          : !n2 ? 'Alle behalten – nichts zu löschen' : `Übrige ${n2} in den Papierkorb`;
+      };
+      if (wegKnopf) wegZeigen();
       const orte = el('ul', { class: 'orte' },
         ...g.dateien.map((d) => el('li', { class: mehrere ? 'mit-knopf' : null },
-          el('a', { href: ordnerHref(d.o), text: (d.o ? d.o + '\\' : '') + d.n }),
-          mehrere ? el('button', { class: 'link-knopf', type: 'button', text: 'nur dieses behalten', onclick: async () => {
-            const andere = g.dateien.filter((x) => x.id !== d.id);
-            if (await loeschen(andere.map((x) => x.id), andere.length === 1 ? 'Die andere Kopie' : `Die ${andere.length} anderen Kopien`, { nachher: neuLaden })) neuLaden();
-          } }) : null)),
+          mehrere ? el('label', { class: 'behalten-wahl', title: 'Diese Kopie behalten' },
+            el('input', { type: 'checkbox', onchange: (e) => { e.target.checked ? behalten.add(d.id) : behalten.delete(d.id); wegZeigen(); } }),
+            'behalten') : null,
+          el('a', { href: ordnerHref(d.o), text: (d.o ? d.o + '\\' : '') + d.n }))),
         ...g.archiv.slice(0, 3).map((a) => el('li', { class: 'archiv', title: 'liegt im Archiv (wird nicht im Album angezeigt)', text: a.r })));
       if (g.archiv.length > 3) {
         const rest = g.archiv.slice(3);
@@ -424,7 +442,7 @@ async function zeigeDubletten() {
               if (await loeschen(g.dateien.map((d) => d.id), beschr, { archiv: g.archiv.map((a) => a.w), nachher: neuLaden })) neuLaden();
             } }) : null) : null),
         el('div', { class: 'gruppe-bilder' }, ...g.dateien.map((_, i) => kachel(g.dateien, i))),
-        orte));
+        orte, wegKnopf ? el('div', { class: 'gruppe-weg' }, wegKnopf) : null));
     }
     liste.append(frag);
     mehrKnopf.textContent = `Weitere anzeigen (${zahl(gruppen.length - pos)})`;
@@ -877,7 +895,7 @@ async function zeigeAufraeumen() {
     el('p', { text: `In ${zahl(v.gruppen)} ${v.gruppen === 1 ? 'Gruppe' : 'Gruppen'} liegen mehrere gleiche Dateien im Album. Je Gruppe bleibt eine Datei, ` +
       `${v.dateien === 1 ? 'die andere Kopie' : `die übrigen ${kopien(v.dateien)}`} (${mb(v.bytes)}) ${v.dateien === 1 ? 'kommt' : 'kommen'} in den Papierkorb.` }),
     el('p', { class: 'hinweis klein', text: 'Behalten wird die Datei im passendsten Ordner: nicht in Ordnern wie „Sonstiges“, „unsicher“, „ohne Datum“ oder „Import“, ' +
-      'ohne Kopie-Endung wie „_01“ oder „(2)“, mit Datum, möglichst tief einsortiert. Einzelne Gruppen kannst du stattdessen in der Dubletten-Liste mit „nur dieses behalten“ selbst entscheiden.' }),
+      'ohne Kopie-Endung wie „_01“ oder „(2)“, mit Datum, möglichst tief einsortiert. Einzelne Gruppen kannst du stattdessen in der Dubletten-Liste mit dem Häkchen „behalten“ selbst entscheiden.' }),
     el('div', { class: 'titel-knoepfe' }, los, el('a', { class: 'knopf', href: '#/dubletten', text: 'Abbrechen' })),
     el('h2', { class: 'abschnitt', text: 'Vorschau: die größten Gruppen' }),
     el('ul', { class: 'vorschlag' }, ...v.beispiele.map((b) => el('li', {},
@@ -1179,6 +1197,8 @@ async function route(_e, { oben = true } = {}) {
     else if (art === 'suche') await zeigeSuche(rest.length ? decodeURIComponent(rest.join('/')) : '');
     else if (art === 'andiesemtag') await zeigeAnDiesemTag();
     else if (art === 'karte') await zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson, postJson, raster, titel, zahl, anzahlText,
+      auswaehlenKnopf, groessenSchalter, vorschauUrl: (id) => medienUrl('vorschau', id), fokus: /^\d+$/.test(rest[0] || '') ? +rest[0] : null });
+    else if (art === 'aehnlich') await zeigeAehnlich(inhalt, +rest[0] || 0, { el, setzePfad, setzeReiter, holeJson, postJson, raster, titel, zahl, anzahlText,
       auswaehlenKnopf, groessenSchalter, vorschauUrl: (id) => medienUrl('vorschau', id) });
     else await zeigeOrdner(art === 'ordner' ? dekodiere(rest.join('/')) : '');
     if (oben) { inhalt.focus({ preventScroll: true }); window.scrollTo(0, 0); }

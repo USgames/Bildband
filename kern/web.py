@@ -2,7 +2,7 @@
 import os, json, re, time, mimetypes, threading, urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import zipfile
-from . import db, index, vorschau, papierkorb, ordner, tags, eingang, umwandeln, sicherung, serien, suche, karte, bearbeiten
+from . import db, index, vorschau, papierkorb, ordner, tags, eingang, umwandeln, sicherung, serien, suche, karte, bearbeiten, aehnlich
 
 WEB = os.path.join(db.PROJEKT, 'web')
 STATISCH = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -707,7 +707,14 @@ class Handler(BaseHTTPRequestHandler):
                 d = {k: r[k] for k in ('id', 'name', 'ordner', 'typ', 'groesse', 'datum', 'kamera')}
                 d['dubletten'] = _orte(con, r['hash'], r['id']) if r['hash'] else None   # None = Fingerabdruck fehlt noch
                 d['tags'], d['favorit'] = tags.zu_datei(con, r['hash'])
+                try: d['ort'] = karte.position(con, self.album, r['id'])   # [lat, lon] oder None = keine Position im Bild
+                except Exception: d['ort'] = None
                 return self._json(d)
+            if was == 'aehnlich':   # ähnliche Bilder im ganzen Album (läuft im Hintergrund, Merkmale werden gemerkt)
+                did = int(q['id']) if q.get('id', '').isdigit() else 0
+                if not did: return self._fehler(400, 'keine Datei angegeben')
+                if q.get('start') == '1': aehnlich.starten(self.album, did)
+                return self._json(aehnlich.stand(did))
             if was == 'tags':
                 return self._json(tags.liste(con))
             if was == 'ordnertags':   # Ordnernamen als wählbare Tags (live von der Platte)

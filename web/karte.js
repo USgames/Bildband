@@ -12,8 +12,30 @@ let uhr = null;
 const weltX = (lon) => (lon + 180) / 360;
 const weltY = (lat) => { const s = Math.sin(lat * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
 
-export async function zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson, postJson, raster, titel, zahl, anzahlText, auswaehlenKnopf, groessenSchalter, vorschauUrl }) {
-  setzeReiter('karte'); setzePfad([{ name: 'Karte' }]);
+/** Kleiner Kartenausschnitt mit Stecknadel für den Infobereich im Vollbild (ohne Ziehen/Zoomen). */
+export function miniKarte(lat, lon, z = 14) {
+  const box = document.createElement('div'); box.className = 'mini-karte';
+  const ebene = document.createElement('div'); ebene.className = 'mini-karte-ebene';   // Ursprung = Bildmitte = Aufnahmeort
+  const welt = KACHEL * 2 ** z, px = weltX(lon) * welt, py = weltY(lat) * welt, n = 2 ** z;
+  const tx0 = Math.floor(px / KACHEL), ty0 = Math.floor(py / KACHEL);
+  for (let ty = ty0 - 1; ty <= ty0 + 1; ty++) {
+    if (ty < 0 || ty >= n) continue;
+    for (let tx = tx0 - 2; tx <= tx0 + 2; tx++) {
+      const img = document.createElement('img');
+      img.className = 'karte-kachel'; img.alt = ''; img.draggable = false; img.loading = 'lazy';
+      img.src = KACHEL_URL(z, ((tx % n) + n) % n, ty);
+      img.style.transform = `translate(${Math.round(tx * KACHEL - px)}px, ${Math.round(ty * KACHEL - py)}px)`;
+      img.addEventListener('error', () => img.classList.add('fehlt'), { once: true });
+      ebene.append(img);
+    }
+  }
+  const nadel = document.createElement('span'); nadel.className = 'mini-karte-nadel'; nadel.setAttribute('aria-hidden', 'true');
+  box.append(ebene, nadel);
+  return box;
+}
+
+export async function zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson, postJson, raster, titel, zahl, anzahlText, auswaehlenKnopf, groessenSchalter, vorschauUrl, fokus = null }) {
+  setzeReiter('karte'); setzePfad(fokus ? [{ name: 'Karte', href: '#/karte' }, { name: 'Aufnahmeort' }] : [{ name: 'Karte' }]);
   clearTimeout(uhr);
   const daten = await holeJson('/api/karte');
   const stand = el('p', { class: 'hinweis klein', role: 'status' });
@@ -51,6 +73,10 @@ export async function zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson,
     } else ansicht = { z: 5, cx: weltX(10.4), cy: weltY(51.1) };
     ansicht.b = groesse().b;
   }
+  // Aus dem Vollbild („Auf der Karte zeigen“): nah an den Aufnahmeort heran
+  const fokusPunkt = fokus ? punkte.find((p) => p.id === fokus) : null;
+  if (fokusPunkt) ansicht = { z: 16, cx: fokusPunkt.x, cy: fokusPunkt.y, b: groesse().b };
+  let fokusGruppe = null;
 
   const imBild = new Map();   // Schlüssel z/x/y -> <img>
   function zeichnen() {
@@ -83,9 +109,11 @@ export async function zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson,
       g.ids.push(p.id); g.sx += px; g.sy += py;
     }
     const frag = document.createDocumentFragment();
+    fokusGruppe = null;
     for (const g of gruppen.values()) {
-      const n2 = g.ids.length;
-      const m = el('button', { type: 'button', class: 'karte-marke', title: `${anzahlText(n2)} hier – antippen zeigt sie`,
+      const n2 = g.ids.length, istFokus = fokusPunkt && g.ids.includes(fokusPunkt.id);
+      if (istFokus) fokusGruppe = g;
+      const m = el('button', { type: 'button', class: 'karte-marke' + (istFokus ? ' fokus' : ''), title: `${anzahlText(n2)} hier – antippen zeigt sie`,
         'aria-label': `${anzahlText(n2)} hier` },
         el('img', { src: vorschauUrl(g.ids[0]), alt: '', loading: 'lazy', draggable: 'false' }),
         n2 > 1 ? el('span', { class: 'karte-zahl', text: n2 > 999 ? Math.round(n2 / 1000) + 'k' : String(n2) }) : null);
@@ -96,7 +124,7 @@ export async function zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson,
     marken.replaceChildren(frag);
   }
 
-  async function zeigeDateien(ids) {
+  async function zeigeDateien(ids, { scrollen = true } = {}) {
     unten.replaceChildren(el('p', { class: 'hinweis', text: 'Wird geladen …' }));
     let dateien;
     try { dateien = await postJson('/api/dateien/liste', { ids: ids.slice(0, 5000) }); }
@@ -105,7 +133,7 @@ export async function zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson,
     unten.replaceChildren(el('div', { class: 'titelzeile' }, el('h2', { text: 'An dieser Stelle' }),
       el('span', { class: 'zahl', text: anzahlText(dateien.length) }), el('span', { class: 'titel-knoepfe' }, groessenSchalter(dateien), auswaehlenKnopf())),
       raster(dateien, { monatsKoepfe: true }));
-    unten.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (scrollen) unten.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function zoomen(neu, fx, fy) {   // fx/fy: Bildschirmpunkt, der beim Zoomen an seiner Stelle bleibt
@@ -165,6 +193,8 @@ export async function zeigeKarte(inhalt, { el, setzePfad, setzeReiter, holeJson,
   flaeche.addEventListener('pointerup', ende); flaeche.addEventListener('pointercancel', ende);
   new ResizeObserver(() => { if (flaeche.isConnected) zeichnen(); }).observe(flaeche);
   zeichnen();
+  if (fokus && !fokusPunkt) stand.textContent = 'Für dieses Bild ist keine Position bekannt.';
+  if (fokusGruppe) zeigeDateien(fokusGruppe.ids, { scrollen: false });   // Bilder an diesem Ort gleich darunter zeigen
 
   // Liest der Server noch GPS-Daten, die Karte alle paar Sekunden auffrischen
   const nachladen = async () => {

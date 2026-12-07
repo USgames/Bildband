@@ -196,7 +196,14 @@ body.waehlen .meldung { bottom: 88px; }
 .dv-knoepfe .knopf { margin: 0; }
 
 /* Dubletten-Liste und Aufräumen */
-.gruppe .orte li.mit-knopf { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+.gruppe .orte li.mit-knopf { display: flex; flex-wrap: nowrap; align-items: center; gap: 0 12px; }
+.gruppe .orte li.mit-knopf a { flex: 1; min-width: 0; }
+.behalten-wahl { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 10px 0 4px; flex: none; cursor: pointer;
+  border-radius: 8px; color: var(--text); }
+.behalten-wahl input { width: 22px; height: 22px; margin: 0; accent-color: #3fb26b; cursor: pointer; }
+.behalten-wahl:has(input:checked) { background: rgba(63,178,107,.18); color: #7fdca0; font-weight: 600; }
+.gruppe-weg { margin-top: 8px; }
+.gruppe-weg .knopf:disabled { opacity: .55; cursor: default; }
 .vorschlag { list-style: none; padding: 0; margin: 0; font-size: .9rem; }
 .vorschlag li { padding: 8px 0; border-bottom: 1px solid var(--linie); overflow-wrap: anywhere; }
 .vorschlag .behalten { color: #9ad29a; }
@@ -397,6 +404,23 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .karte-quelle { position: absolute; right: 0; bottom: 0; z-index: 3; padding: 2px 8px; font-size: .72rem; background: rgba(18,20,24,.8); color: var(--text2); border-top-left-radius: 8px; }
 .karte-quelle a { color: var(--text2); }
 .karte-auswahl { margin-top: 16px; scroll-margin-top: 70px; }
+.karte-marke.fokus { border-color: var(--akzent); width: 56px; height: 56px; margin: -6px 0 0 -6px; z-index: 2; box-shadow: 0 0 0 4px rgba(0,0,0,.35), 0 2px 10px rgba(0,0,0,.7); }
+
+/* Kleine Karte im Infobereich des Vollbilds */
+.mini-karte-link { display: block; margin: 10px 0 12px; color: var(--akzent2); text-decoration: none; border-radius: var(--radius); }
+.mini-karte { position: relative; height: 150px; overflow: hidden; border-radius: var(--radius); background: #2a2f37; }
+.mini-karte-ebene { position: absolute; left: 50%; top: 50%; }
+.mini-karte-nadel { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 999px;
+  background: var(--akzent); border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.7); }
+.mini-karte-text { display: flex; align-items: center; min-height: 44px; }
+.mini-karte-link:hover .mini-karte-text { text-decoration: underline; }
+.vb-info dd.leise { color: var(--text2); }
+
+/* Ähnliche Bilder */
+.aehnlich-kopf .raster { max-width: 420px; }
+.aehnlich-kopf h2, .aehnlich-treffer h2 { font-size: 1.05rem; margin: 6px 0 8px; }
+.aehnlich-treffer { margin-top: 18px; }
+.aehnlich-balken { width: min(420px, 100%); height: 10px; }
 .iphone-prozent { font-variant-numeric: tabular-nums; min-width: 9em; }
 .import-iphone input[type=date] {min-height: 44px; padding: 0 8px; border-radius: 8px; border: 1px solid var(--linie); background: var(--grund); color: var(--text); font: inherit; }
 .hinweis.fehler { color: #ffb4ab; }

@@ -2,6 +2,7 @@
 import { zustand, loeschen, postJson, meldung, medienUrl, medienGeaendert, herunterladen, teilen, teilenMoeglich } from './aktionen.js';
 import { dublettenVergleich } from './dubletten.js';
 import { tagDialog, tagChip, favoritSetzen } from './tags.js';
+import { miniKarte } from './karte.js';
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const vb = document.getElementById('vollbild');
 const buehne = document.getElementById('vb-buehne');
@@ -70,6 +71,28 @@ async function zeigeInfo() {
     zeile('Kamera', r.kamera); zeile('Größe', r.groesse >= 1e6 ? (r.groesse / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 1 }) + ' MB'
       : Math.max(1, Math.round(r.groesse / 1e3)).toLocaleString('de-DE') + ' KB');
     if (r.dubletten === null) zeile('Dubletten', 'wird noch geprüft …');
+    // Position (GPS): Koordinaten als Link zur Karte; ohne Position steht das ausdrücklich da
+    let ortBox = null;
+    {
+      const dt = document.createElement('dt'); dt.textContent = 'Position';
+      const dd = document.createElement('dd');
+      if (r.ort) {
+        const [lat, lon] = r.ort;
+        const grad = (w) => Math.abs(w).toLocaleString('de-DE', { minimumFractionDigits: 5, maximumFractionDigits: 5 }) + '°';
+        const a = document.createElement('a'); a.className = 'link'; a.href = `#/karte/${r.id}`;
+        a.textContent = `${grad(lat)} ${lat >= 0 ? 'N' : 'S'}, ${grad(lon)} ${lon >= 0 ? 'O' : 'W'}`;
+        a.title = 'Auf der Karte zeigen'; a.addEventListener('click', schliessen);
+        dd.append(a);
+        ortBox = document.createElement('a'); ortBox.className = 'mini-karte-link'; ortBox.href = `#/karte/${r.id}`;
+        ortBox.title = 'Auf der Karte zeigen (mit allen Bildern in der Nähe)';
+        const unter = document.createElement('span'); unter.className = 'mini-karte-text'; unter.textContent = '🗺 Auf der Karte zeigen';
+        ortBox.append(miniKarte(lat, lon), unter);
+        ortBox.addEventListener('click', schliessen);
+      } else {
+        dd.textContent = 'keine Angabe im Bild'; dd.className = 'leise';
+      }
+      dl.append(dt, dd);
+    }
     const ordnerLink = document.createElement('a'); ordnerLink.className = 'link'; ordnerLink.textContent = 'Zum Ordner';
     ordnerLink.href = ordnerHref(r.ordner);
     ordnerLink.addEventListener('click', schliessen);
@@ -91,7 +114,7 @@ async function zeigeInfo() {
     tagBox.append(chips, knoepfe);
     if ((d.f === 1) !== !!r.favorit) d.f = r.favorit ? 1 : 0;
     herzZeigen();
-    info.replaceChildren(dl, tagBox, ordnerLink, document.createElement('br'), orig);
+    info.replaceChildren(...[dl, ortBox, tagBox, ordnerLink, document.createElement('br'), orig].filter(Boolean));
     // Weitere Aktionen: drehen (nur JPEG, ändert nur die gespeicherte Ausrichtung), herunterladen, teilen
     const aktionen = document.createElement('div'); aktionen.className = 'vb-aktionen';
     const knopf = (text, titel, aktion) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'knopf klein';
@@ -101,6 +124,7 @@ async function zeigeInfo() {
       knopf('⟳', 'Nach rechts drehen (R)', () => drehen('rechts')).setAttribute('aria-label', 'Nach rechts drehen');
     }
     if (zustand.loeschenErlaubt && ordnerWahl) knopf('↦ Verschieben …', 'In einen anderen Ordner verschieben (V)', verschiebeAktuelles);
+    if (d.t === 'bild') knopf('🔁 Ähnliche Bilder', 'Optisch ähnliche Bilder im ganzen Album suchen (A)', aehnlicheZeigen);
     knopf(teilenMoeglich() ? '⇪ Teilen' : '⬇ Herunterladen', teilenMoeglich() ? 'Über das Teilen-Menü weitergeben' : 'Original herunterladen',
       () => (teilenMoeglich() ? teilen : herunterladen)([d]));
     info.append(aktionen);
@@ -387,6 +411,14 @@ async function tagsAktuelles() {
   const d = liste[pos]; if (!d) return;
   if (await tagDialog([d.id])) { geaendert = true; zeigeInfo(); }
 }
+// Ähnliche Bilder zum aktuellen Bild: eigene Ansicht, das Vollbild schließt dafür
+function aehnlicheZeigen() {
+  const d = liste[pos]; if (!d || d.t !== 'bild') return;
+  schliessen();
+  const ziel = `#/aehnlich/${d.id}`;
+  if (location.hash === ziel) window.dispatchEvent(new HashChangeEvent('hashchange'));   // schon hier: neu suchen
+  else location.hash = ziel;
+}
 herz.addEventListener('click', favoritAktuelles);
 document.getElementById('vb-tags').addEventListener('click', tagsAktuelles);
 
@@ -407,6 +439,7 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === ' ' && !e.target.closest?.('button, a, input')) { e.preventDefault(); schau ? schauStopp() : schauStart(); }
   else if (e.key === 'r') drehen('rechts');
   else if (e.key === 'v') { e.preventDefault(); verschiebeAktuelles(); }
+  else if (e.key === 'a') { e.preventDefault(); aehnlicheZeigen(); }
 });
 
 // Wischen (Touch und Maus): waagerecht blättern, nach unten schließen

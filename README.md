@@ -20,6 +20,8 @@ keine Cloud, keine Werbung und kein Tracking.
 - **Karte:** Der Reiter „Karte“ zeigt alle Aufnahmen mit GPS-Position auf einer OpenStreetMap-Karte. Nahe beieinander liegende Aufnahmen werden zusammengefasst. Ein Tipp zeigt die Bilder darunter. Die Positionen liest Bildband einmal im Hintergrund aus (mit ExifTool, sonst nur aus JPEGs).
 - **Vollbild:** Mit Pfeiltasten oder Wischen blättern. Das Bild ist ins Fenster eingepasst, ein Klick zeigt es in Originalgröße. Videos werden direkt abgespielt.
   - **Diashow:** **▶ Diashow** neben der Bildgröße (Normal, Groß, Sehr groß) zeigt alle gerade angezeigten Bilder nacheinander. Das geht in jeder Ansicht: Ordner, Tags, Suche, Zeitleiste, Karte und „An diesem Tag“. Im Vollbild startet ▶ oder die Leertaste die Diashow. Der Takt (3, 5, 8 oder 15 Sekunden) lässt sich umschalten. Videos werden übersprungen.
+  - **Position:** Die Bildinfos (Taste „i“) zeigen, wo das Bild aufgenommen wurde: Koordinaten und eine kleine Karte mit Stecknadel. Ein Klick öffnet die große Karte am Aufnahmeort, mit den Bildern von dort. Ohne GPS-Angabe steht dort „keine Angabe im Bild“.
+  - **Ähnliche Bilder:** „🔁 Ähnliche Bilder“ in den Bildinfos (Taste „a“) sucht im ganzen Album nach optisch ähnlichen Aufnahmen, die ähnlichsten zuerst. Beim ersten Mal vergleicht Bildband jedes Bild einmal (mit Fortschrittsbalken), danach geht es schnell. Genau gleiche Kopien stehen unter „Dubletten“.
   - **Drehen:** ⟲ und ⟳ in den Bildinfos (Taste „i“) drehen ein JPEG verlustfrei. Bildband ändert nur die Ausrichtungsangabe in den EXIF-Daten, die Bilddaten bleiben unangetastet. Tags und Favoriten bleiben erhalten.
 - **Bild verschieben:** „↦ Verschieben …“ in den Bildinfos (Taste „v“) legt das gerade gezeigte Bild in einen anderen Ordner. Danach zeigt das Vollbild gleich das nächste Bild, so lässt sich ein Ordner Bild für Bild aufräumen.
 - **Herunterladen und Teilen:** Ein einzelnes Bild lädt der Knopf in den Bildinfos im Original herunter. Am Handy teilt er es direkt, z. B. per Messenger. Mehrere ausgewählte Bilder lädt „⬇ Herunterladen“ in der Auswahlleiste als ZIP-Datei.
@@ -29,7 +31,7 @@ keine Cloud, keine Werbung und kein Tracking.
   - Viele Bilder lassen sich auf einmal taggen.
   - Nach Tags filterst du über alle Ordner hinweg, auch kombiniert, z. B. „Urlaub + Berge“.
   - Das ♥ markiert Favoriten.
-- **Dubletten:** Gleiche Bilder erkennt Bildband am Inhalt (SHA-256), auch wenn sie anders heißen. Die Ansicht zeigt alle Speicherorte und räumt auf Wunsch auf: „Im Album aufräumen …“ behält je Inhalt eine Datei im Album. „Archiv-Kopien aufräumen …“ legt Kopien aus `_Archiv\Duplikate` in den Papierkorb, deren Inhalt auch im Album liegt. Die Datei im Album bleibt dabei immer erhalten.
+- **Dubletten:** Gleiche Bilder erkennt Bildband am Inhalt (SHA-256), auch wenn sie anders heißen. Die Ansicht zeigt alle Speicherorte. Bei jeder Kopie im Album hakst du „behalten“ an, auch mehrere, z. B. 2 von 3; „Übrige … in den Papierkorb“ legt die anderen in den Papierkorb. Auf Wunsch räumt Bildband auch selbst auf: „Im Album aufräumen …“ behält je Inhalt eine Datei im Album. „Archiv-Kopien aufräumen …“ legt Kopien aus `_Archiv\Duplikate` in den Papierkorb, deren Inhalt auch im Album liegt. Die Datei im Album bleibt dabei immer erhalten.
 - **Umzugsfest:** Tags und Favoriten hängen am Inhalt der Datei, nicht am Pfad. Verschiebst oder benennst du eine Datei im Explorer um, bleibt alles erhalten.
 - **Änderungen im Explorer:** Bildband liest das Album bei jedem Start neu ein. Hast du bei laufendem Bildband Dateien hineinkopiert, verschoben oder gelöscht, holt **Ordner … → ⟳ Neu einlesen** sie sofort nach. Unveränderte Dateien werden dabei übersprungen.
 - **Papierkorb:** Löschen verschiebt nur in `_Archiv\Papierkorb` im Album-Ordner. Von dort lässt sich alles wiederherstellen. Endgültig gelöscht wird nur mit „Papierkorb leeren“, nach zwei Rückfragen. Die Dateien landen dann nicht im Windows-Papierkorb.
@@ -106,7 +108,7 @@ Weitere Optionen:
 ## Datenschutz und Sicherheit
 
 - Alles läuft auf deinem PC. Bildband nutzt keine CDNs, kein Tracking und keine Cookies.
-- Einzige Ausnahme ist die Karte: Ihre Kartenbilder lädt der Browser von OpenStreetMap (tile.openstreetmap.org), aber nur, wenn du den Reiter „Karte“ öffnest. Dabei sieht OpenStreetMap deine IP-Adresse und den Kartenausschnitt. Deine Fotos und ihre Positionen verlassen den PC nicht.
+- Einzige Ausnahme ist die Karte: Ihre Kartenbilder lädt der Browser von OpenStreetMap (tile.openstreetmap.org), aber nur, wenn du den Reiter „Karte“ öffnest oder im Vollbild die Bildinfos eines Bildes mit Position (kleine Karte). Dabei sieht OpenStreetMap deine IP-Adresse und den Kartenausschnitt. Deine Fotos und ihre Positionen verlassen den PC nicht.
 - Bildband schreibt eigene Daten (Index, Vorschaubilder, Tags) nur in den Unterordner `daten\`. Er ist von Git ausgeschlossen.
 - Im Album ändert Bildband nur etwas, wenn du ausdrücklich klickst: Ordner verwalten, in den Papierkorb oder ins Archiv legen, importieren, ein Bild drehen, eine Sicherung zurückspielen. Endgültig gelöscht wird nur, wenn du den Papierkorb leerst, und nur, was darin liegt.
 - Ausgeliefert werden nur Dateien aus dem Index, über ihre ID. Pfade aus Anfragen verwendet Bildband nie direkt.
@@ -126,6 +128,7 @@ kern/                    Server (Python, nur Standardbibliothek + OpenCV/NumPy)
   umwandeln.py           alte Videoformate mit ffmpeg fürs Abspielen umwandeln
   suche.py               freie Suche, „An diesem Tag“, Sortierhilfe
   serien.py              ähnliche Serienbilder finden
+  aehnlich.py            ähnliche Bilder im ganzen Album finden
   karte.py               GPS-Positionen für die Karte auslesen
   bearbeiten.py          verlustfrei drehen, ins Archiv legen
   papierkorb.py, ordner.py, eingang.py
