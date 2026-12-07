@@ -17,6 +17,11 @@ button { font: inherit; color: inherit; }
   background: rgba(18,20,24,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--linie); }
 .marke { display: flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 650; font-size: 1.1rem; min-height: 44px; min-width: 44px; }
 .marke { flex: none; }
+/* Home-Knopf neben dem Logo: deutlich als Weg zur Startseite erkennbar */
+.home-knopf { flex: none; width: 44px; height: 44px; display: grid; place-items: center; margin-left: -4px; border-radius: 999px;
+  border: 1px solid var(--linie); background: var(--flaeche); color: var(--text); text-decoration: none; }
+.home-knopf:hover, .home-knopf:focus-visible { border-color: var(--akzent); color: var(--akzent); }
+.home-knopf.aktiv { background: var(--akzent); border-color: var(--akzent); color: #1a1a1a; }
 /* Reiter brechen nie um; wird es zu eng, lassen sie sich seitlich schieben statt das Logo zu überdecken */
 .reiter { display: flex; gap: 4px; margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .reiter::-webkit-scrollbar { display: none; }

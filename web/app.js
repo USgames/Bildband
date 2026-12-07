@@ -1180,6 +1180,8 @@ async function route(_e, { oben = true } = {}) {
   const h = location.hash.replace(/^#\/?/, '');
   const [art, ...rest] = h.split('/');
   const y = window.scrollY;
+  // Home-Knopf leuchtet, solange die Startseite (oberste Ordnerebene) zu sehen ist
+  document.getElementById('home-knopf')?.classList.toggle('aktiv', !art || (art === 'ordner' && !rest.some(Boolean)));
   if (oben && auswahl.aktiv) auswahlBeenden();
   // Neue Ansicht: Leiste erst einmal weg; Ansichten mit Bildern holen sie selbst zurück (auswaehlenKnopf)
   if (oben) { auswahlLeiste.hidden = true; document.body.classList.remove('auswahl-bereit'); }
