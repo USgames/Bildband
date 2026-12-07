@@ -43,8 +43,28 @@ export async function tagDialog(ids, { titel } = {}) {
   return new Promise((fertig) => {
     const suche = el('input', { type: 'search', placeholder: 'Tag suchen oder neu anlegen …', 'aria-label': 'Tag suchen oder neu anlegen', enterkeyhint: 'done' });
     const liste = el('div', { class: 'tag-liste', role: 'group', 'aria-label': 'Tags' });
+    // Favorit gleich hier mit umschalten – auch für eine ganze Auswahl, ohne den Dialog zu verlassen
+    const favKnopf = el('button', { type: 'button', class: 'tag-wahl fav-wahl' });
+    const favZeigen = () => {
+      const m = stand.favoriten || 0, alle = m >= n;
+      favKnopf.className = 'tag-wahl fav-wahl' + (alle ? ' an' : m ? ' teil' : '');
+      favKnopf.setAttribute('aria-pressed', alle ? 'true' : m ? 'mixed' : 'false');
+      favKnopf.title = alle ? (n === 1 ? 'Ist Favorit – antippen entfernt das Herz' : 'Alle sind Favoriten – antippen entfernt das Herz bei allen')
+        : m ? `${m} von ${n} sind Favoriten – antippen macht alle zu Favoriten` : 'Antippen markiert als Favorit';
+      favKnopf.replaceChildren(...[el('span', { class: 'fav-herz', 'aria-hidden': 'true', text: m ? '♥' : '♡' }),
+        alle ? (n === 1 ? 'Favorit' : 'Alle Favoriten') : 'Als Favorit markieren',
+        m && !alle ? el('span', { class: 'tag-zahl', text: `${m}/${n}` }) : null].filter((k) => k != null));
+    };
+    favKnopf.addEventListener('click', async () => {
+      const an = (stand.favoriten || 0) < n;
+      favKnopf.disabled = true;
+      if (await favoritSetzen(ids, an)) { stand.favoriten = an ? n : 0; geaendert = true; favZeigen(); }
+      favKnopf.disabled = false;
+    });
+    favZeigen();
     const dlg = el('dialog', { class: 'dialog tag-dialog' },
       el('h2', { text: titel || (n === 1 ? 'Tags für diese Datei' : `Tags für ${dateienText(n)}`) }),
+      el('div', { class: 'fav-zeile' }, favKnopf),
       el('p', { class: 'hinweis klein', text: n === 1 ? 'Antippen setzt oder entfernt einen Tag.'
         : 'Antippen setzt den Tag bei allen gewählten Dateien; ist er schon bei allen gesetzt, wird er bei allen entfernt.' }),
       suche, liste,
@@ -96,7 +116,7 @@ export async function tagDialog(ids, { titel } = {}) {
     });
     dlg.addEventListener('close', () => {
       dlg.remove();
-      if (geaendert) meldung(`Tags gespeichert (${dateienText(n)}).`);
+      if (geaendert) meldung(`Tags und Favoriten gespeichert (${dateienText(n)}).`);
       fertig(geaendert);
     });
     document.body.append(dlg); zeigen(); dlg.showModal(); suche.focus();

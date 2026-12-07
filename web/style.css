@@ -16,9 +16,13 @@ button { font: inherit; color: inherit; }
   padding: 8px 16px; padding-top: max(8px, env(safe-area-inset-top));
   background: rgba(18,20,24,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--linie); }
 .marke { display: flex; align-items: center; gap: 8px; text-decoration: none; font-weight: 650; font-size: 1.1rem; min-height: 44px; min-width: 44px; }
-.reiter { display: flex; gap: 4px; margin-left: auto; }
-.reiter a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px;
+.marke { flex: none; }
+/* Reiter brechen nie um; wird es zu eng, lassen sie sich seitlich schieben statt das Logo zu überdecken */
+.reiter { display: flex; gap: 4px; margin-left: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.reiter::-webkit-scrollbar { display: none; }
+.reiter a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; white-space: nowrap; flex: none;
   text-decoration: none; color: var(--text2); }
+@media (max-width: 960px) { .marke span { display: none; } .reiter { gap: 0; } .reiter a { padding: 0 11px; } }
 .reiter a.aktiv { background: var(--flaeche2); color: var(--text); }
 .beenden { width: 44px; height: 44px; flex: none; border: 1px solid var(--linie); border-radius: 999px; background: var(--flaeche);
   font-size: 1.15rem; cursor: pointer; color: var(--text2); }
@@ -276,6 +280,11 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .tag-wahl:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 18%, transparent); }
 .tag-wahl.an { background: var(--tagfarbe, var(--akzent)); color: #111; font-weight: 600; }
 .tag-wahl.teil { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 35%, transparent); }
+.fav-zeile { margin: 4px 0 2px; }
+.tag-wahl.fav-wahl { --tagfarbe: #e2557a; font-size: 1rem; }
+.tag-wahl.fav-wahl.an { color: #fff; }
+.fav-herz { font-size: 1.15rem; line-height: 1; color: #e2557a; }
+.tag-wahl.fav-wahl.an .fav-herz { color: #fff; }
 .tag-wahl.neu { border-style: dashed; color: var(--akzent2); padding-left: 14px; }
 .tag-haken { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; border: 1px solid currentColor; font-size: .8rem; }
 .tag-dialog .dialog-knoepfe { justify-content: space-between; }
@@ -283,6 +292,8 @@ a.tag-chip:hover { background: color-mix(in srgb, var(--tagfarbe, #a8b4c4) 30%, 
 .knopf.haupt { background: var(--akzent); color: #111; border-color: var(--akzent); font-weight: 600; }
 .vb-tagbox { margin: 14px 0 6px; padding-top: 12px; border-top: 1px solid var(--linie); }
 .vb-tagbox .knopf { margin: 0; }
+.vb-tagknoepfe { display: flex; flex-wrap: wrap; gap: 8px; }
+.vb-info-fav.an { background: #e2557a; border-color: #e2557a; color: #fff; }
 .kachel .herz { position: absolute; right: 5px; top: 3px; color: #ff6b6b; font-size: 1.15rem; text-shadow: 0 0 4px rgba(0,0,0,.8); pointer-events: none; }
 .vb-favorit { top: max(10px, env(safe-area-inset-top)); right: 178px; font-size: 1.35rem; color: #fff; }
 .vb-favorit.an { color: #ff6b6b; }

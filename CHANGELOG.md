@@ -6,6 +6,11 @@ Hier steht, was sich an Bildband geändert hat, das Neueste zuerst.
 
 ## 7. Dezember 2026
 
+- **Verbessert:** **Favoriten gehen jetzt dort, wo Tags vergeben werden.**
+  - Im Tag-Dialog steht oben ein Schalter **„♡ Als Favorit markieren“ / „♥ Favorit“**. Er wirkt für ein einzelnes Bild und genauso für eine ganze Auswahl. Bei einer gemischten Auswahl zeigt er z. B. „3/10“.
+  - Im Info-Bereich des Vollbilds steht neben „🏷 Tags ändern …“ ein Knopf **„♡ Als Favorit“**, zusätzlich zum Herz oben und der Taste F.
+- **Neu:** Oben gibt es den Reiter **„♥ Favoriten“**. Ein Klick zeigt alle Favoriten.
+- **Behoben:** Bei mittlerer Fensterbreite rutschten die Reiter oben über das Logo. Jetzt bleibt alles in einer Zeile. Auf dem Handy lassen sich die Reiter seitlich schieben, und der aktive Reiter ist immer sichtbar.
 - **Verbessert:** **„Auswählen“ steht jetzt unten in der Leiste** statt oben in der Titelzeile. In jeder Ansicht mit Bildern (Ordner, Zeitleiste, Tags, Favoriten, Suche, Karte, „An diesem Tag“) wartet unten eine Leiste mit **„☑ Auswählen“** und **„Alle (n) auswählen“**.
   - Auswählen, Alle und danach Tags, Favorit, Verschieben usw. liegen so in einer Ebene.
   - Alle Bilder taggen geht in zwei Klicks: „Alle (n) auswählen“, dann „🏷 Tags …“.

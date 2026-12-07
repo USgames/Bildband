@@ -59,6 +59,12 @@ function setzePfad(teile) {
 
 function setzeReiter(name) {
   document.querySelectorAll('.reiter a').forEach((a) => a.classList.toggle('aktiv', a.dataset.reiter === name));
+  // Schmales Handy: aktiven Reiter in den sichtbaren Bereich schieben (die Reiterleiste ist dort seitlich verschiebbar)
+  const aktiv = document.querySelector('.reiter a.aktiv'), leiste = aktiv?.parentElement;
+  if (aktiv && leiste.scrollWidth > leiste.clientWidth) {
+    const l = aktiv.offsetLeft - leiste.offsetLeft;
+    if (l < leiste.scrollLeft || l + aktiv.offsetWidth > leiste.scrollLeft + leiste.clientWidth) leiste.scrollLeft = l - 8;
+  }
 }
 
 // Vorschaubild; schlägt das erste Laden fehl (z. B. während der Erzeugung), wird es einmal neu versucht
@@ -989,10 +995,10 @@ function farbeWaehlen(t) {
 }
 
 async function zeigeTags(auswahlText) {
-  setzeReiter('tags');
   // Auswahl in der Adresse: Tag-IDs, „fav“ und Ordner-Tags als „o:<Name>“ (URL-kodiert, damit „+“ und „/“ im Namen gehen)
   const sel = (auswahlText || '').split('+').filter(Boolean).map((s) => { try { return decodeURIComponent(s); } catch { return ''; } })
     .filter((s) => s === 'fav' || /^\d+$/.test(s) || (s.startsWith('o:') && s.length > 2));
+  setzeReiter(sel.length === 1 && sel[0] === 'fav' ? 'favoriten' : 'tags');   // nur Favoriten: eigener Reiter oben
   const nurFav = sel.includes('fav');
   const tagIds = sel.filter((s) => /^\d+$/.test(s)).map(Number);
   const ordnerNamen = sel.filter((s) => s.startsWith('o:')).map((s) => s.slice(2));

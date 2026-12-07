@@ -83,8 +83,14 @@ async function zeigeInfo() {
     const tagKnopf = document.createElement('button'); tagKnopf.type = 'button'; tagKnopf.className = 'knopf klein';
     tagKnopf.textContent = (r.tags || []).length ? '🏷 Tags ändern …' : '🏷 Tags vergeben …';
     tagKnopf.addEventListener('click', tagsAktuelles);
-    tagBox.append(chips, tagKnopf);
-    if ((d.f === 1) !== !!r.favorit) { d.f = r.favorit ? 1 : 0; herzZeigen(); }
+    // Favorit gut sichtbar neben den Tags (zusätzlich zum Herz oben und Taste F)
+    infoFav = document.createElement('button'); infoFav.type = 'button'; infoFav.className = 'knopf klein vb-info-fav';
+    infoFav.addEventListener('click', favoritAktuelles);
+    const knoepfe = document.createElement('div'); knoepfe.className = 'vb-tagknoepfe';
+    knoepfe.append(tagKnopf, infoFav);
+    tagBox.append(chips, knoepfe);
+    if ((d.f === 1) !== !!r.favorit) d.f = r.favorit ? 1 : 0;
+    herzZeigen();
     info.replaceChildren(dl, tagBox, ordnerLink, document.createElement('br'), orig);
     // Weitere Aktionen: drehen (nur JPEG, ändert nur die gespeicherte Ausrichtung), herunterladen, teilen
     const aktionen = document.createElement('div'); aktionen.className = 'vb-aktionen';
@@ -362,9 +368,15 @@ async function verschiebeAktuelles() {
 
 // Favorit (Herz) und Tags des aktuellen Bildes
 const herz = document.getElementById('vb-favorit');
+let infoFav = null;   // Favorit-Knopf im Info-Bereich (wird mit den Infos neu gebaut)
 function herzZeigen() {
   const an = liste[pos] && liste[pos].f === 1;
   herz.textContent = an ? '♥' : '♡'; herz.classList.toggle('an', an); herz.setAttribute('aria-pressed', an);
+  if (infoFav) {
+    infoFav.textContent = an ? '♥ Favorit' : '♡ Als Favorit';
+    infoFav.classList.toggle('an', an); infoFav.setAttribute('aria-pressed', an);
+    infoFav.title = an ? 'Ist Favorit – antippen entfernt das Herz (F)' : 'Als Favorit markieren (F)';
+  }
 }
 async function favoritAktuelles() {
   const d = liste[pos]; if (!d) return;
